@@ -663,14 +663,36 @@
 
     function excelToRows(buf) {
       const wb = XLSX.read(buf, { type: "array" });
-      // En çok malzeme kodu bulunan sayfayı seç
-      let best = null, bestN = -1;
+      // Tüm sayfaları oku; malzeme listesi olan her sayfayı ilk listenin başlık düzenine göre birleştir
+      const sheets = [];
       wb.SheetNames.forEach(n => {
-        const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: "" });
-        const cnt = parseTableRows(rows, "x").items.length;
-        if (cnt > bestN) { bestN = cnt; best = rows; }
+        const ws = wb.Sheets[n];
+        // Dosyadaki kayıtlı aralık bazen eksik olur: gerçek dolu hücrelere göre yeniden hesapla
+        let maxR = 0, maxC = 0, any = false;
+        Object.keys(ws).forEach(k => {
+          if (k[0] === "!") return;
+          const c = XLSX.utils.decode_cell(k);
+          any = true; if (c.r > maxR) maxR = c.r; if (c.c > maxC) maxC = c.c;
+        });
+        if (any) ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxR, c: maxC } });
+        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "", blankrows: false });
+        const res = parseTableRows(rows, "x");
+        if (res.items.length) sheets.push({ rows, res });
       });
-      return best || [];
+      if (!sheets.length) return [];
+      sheets.sort((x, y) => y.res.items.length - x.res.items.length);
+      const main = sheets[0];
+      if (sheets.length === 1 || main.res.headerIdx < 0) return main.rows;
+      const header = main.rows[main.res.headerIdx].map(v => String(v || "").trim());
+      const out = main.rows.slice();
+      sheets.slice(1).forEach(s => {
+        if (s.res.headerIdx < 0) return;
+        const sh = s.rows[s.res.headerIdx].map(v => norm(v));
+        const pos = header.map(hn => sh.indexOf(norm(hn)));
+        if (pos.filter(p => p >= 0).length < 2) return;
+        s.rows.slice(s.res.headerIdx + 1).forEach(r => out.push(pos.map(p => p >= 0 ? r[p] : "")));
+      });
+      return out;
     }
 
     async function handleExcelFile(e) {
