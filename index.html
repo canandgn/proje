@@ -215,6 +215,12 @@
           <label class="block font-semibold text-emerald-900 mb-1"><i class="fa-solid fa-file-excel"></i> Excel dosyası seç (.xlsx)</label>
           <input type="file" id="pFile" accept=".xlsx,.xls,.csv" onchange="handleExcelFile(event)" class="w-full text-xs">
         </div>
+        <div class="p-3 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-900 space-y-1">
+          <div class="font-bold"><i class="fa-solid fa-users"></i> Herkes görsün istiyorsan:</div>
+          <div>Excel'i şu adla GitHub'a yükle: <b>talasli.xlsx</b>, <b>montaj.xlsx</b>, <b>kol.xlsx</b>, <b>pompa.xlsx</b>, <b>yarimamul.xlsx</b>. Site o bölümü herkes için o dosyadan okur.</div>
+          <a href="https://github.com/canandgn/proje/upload/main" target="_blank" class="inline-block mt-1 px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-semibold">GitHub'a Excel Yükle →</a>
+          <div class="text-indigo-700">Yukarıdaki "Excel dosyası seç" ise sadece bu cihazda görünür.</div>
+        </div>
         <div class="text-center text-[10px] text-slate-400 font-bold">— veya —</div>
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Excel / Google E-Tablodan kopyaladığın satırları buraya yapıştır *</label>
@@ -371,7 +377,11 @@
     // GitHub'daki Excel dosyaları: bu dosya varsa o bölüm herkes için buradan okunur
     // (Güncellemek için GitHub'a aynı adla yeni Excel'i yüklemek yeterli)
     const FILE_SOURCES = [
-      { file: "talasli.xlsx", dept: "Talaşlı İmalat" }
+      { file: "talasli.xlsx", dept: "Talaşlı İmalat" },
+      { file: "montaj.xlsx", dept: "Montaj" },
+      { file: "kol.xlsx", dept: "Kol" },
+      { file: "pompa.xlsx", dept: "Pompa Kumanda" },
+      { file: "yarimamul.xlsx", dept: "Yarımamul" }
     ];
 
     let sheetsList = [];
