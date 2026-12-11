@@ -538,6 +538,19 @@
           : { code: 0, name: 1, qty: 2, addr: 3, ambar: 4, kutu: 5 };
       }
 
+      // Adres sütununu içeriğe göre doğrula (R1-K1-S1 gibi değerler en çok hangi sütunda?)
+      {
+        const body = rows.slice(headerIdx + 1);
+        const width = Math.max(0, ...rows.slice(0, 50).map(r => r.length));
+        const score = (idx) => idx < 0 ? 0 : body.filter(r => /R\s*\d+\s*[-\s]*K\s*\d/i.test(String(r[idx] || ""))).length;
+        let best = -1, bestScore = 0;
+        for (let c = 0; c < width; c++) { const s = score(c); if (s > bestScore) { bestScore = s; best = c; } }
+        if (best >= 0 && score(map.addr) < bestScore * 0.5) {
+          if (map.ambar === best) map.ambar = -1;
+          map.addr = best;
+        }
+      }
+
       // Tanınmayan tüm başlıklar "ek sütun" olarak sitede gösterilir
       const extraCols = [];
       if (headerIdx >= 0) {
