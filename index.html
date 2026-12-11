@@ -37,6 +37,12 @@
           <span>E-Tablo Bağla</span>
         </button>
 
+        <!-- TABLODAN YAPIŞTIR BUTONU -->
+        <button onclick="requestOpenPasteModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow transition active:scale-95 cursor-pointer">
+          <i class="fa-solid fa-paste"></i>
+          <span>Tablodan Yapıştır</span>
+        </button>
+
         <!-- YÖNETİCİ GİRİŞİ BUTONU -->
         <button id="adminToggleBtn" onclick="toggleAdminModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
           <i id="adminLockIcon" class="fa-solid fa-lock text-amber-400"></i>
@@ -81,6 +87,7 @@
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="sheetCardsContainer">
         <!-- Bağlı tablolar buraya gelecek -->
       </div>
+      <div id="pastedCardsContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
     </section>
 
     <!-- ARAMA MOTORU VE BÖLÜM BUTONLARI -->
@@ -178,6 +185,55 @@
           <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold shadow cursor-pointer">Tabloyu Bağla ve Çek</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- TABLODAN YAPIŞTIR MODALI -->
+  <div id="pasteModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-5 space-y-3 border border-slate-100 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between border-b pb-2">
+        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+          <i class="fa-solid fa-paste text-emerald-600"></i> Tablodan Kopyala – Yapıştır
+        </h3>
+        <button onclick="closePasteModal()" class="text-slate-400 hover:text-slate-600 text-base cursor-pointer">✖</button>
+      </div>
+
+      <div class="text-xs space-y-3">
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Hangi Bölüm? *</label>
+          <select id="pDept" onchange="previewPaste()" class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50 font-bold text-emerald-900">
+            <option value="Talaşlı İmalat">Talaşlı İmalat</option>
+            <option value="Montaj">Montaj</option>
+            <option value="Kol">Kol</option>
+            <option value="Pompa Kumanda">Pompa Kumanda</option>
+            <option value="Yarımamul">Yarımamul</option>
+          </select>
+        </div>
+
+        <div>
+          <label class="block font-semibold text-slate-700 mb-1">Excel / Google E-Tablodan kopyaladığın satırları buraya yapıştır *</label>
+          <textarea id="pText" oninput="previewPaste()" rows="6" placeholder="Başlık satırıyla birlikte seç → Ctrl+C → buraya Ctrl+V&#10;(Malzeme KOD, Malzeme Adı, Kanban / Raf Yeri, Miktar ...)" class="w-full border border-slate-300 rounded-lg p-2.5 font-mono text-[11px]"></textarea>
+          <p class="text-[10px] text-slate-400 mt-1">Kod, Ad, Adres/Raf Yeri, Miktar, Ambar, Kutu Tipi başlıklarını tanır; diğer tüm sütunlar da başlık adıyla sitede gösterilir. Sütun sırası önemli değil.</p>
+        </div>
+
+        <div id="pPreview" class="hidden space-y-2">
+          <div id="pMap" class="flex flex-wrap gap-1.5"></div>
+          <div class="overflow-x-auto border rounded-lg">
+            <table class="w-full text-[11px]"><tbody id="pRows"></tbody></table>
+          </div>
+          <p id="pInfo" class="font-semibold text-slate-700 whitespace-pre-line"></p>
+        </div>
+
+        <label class="flex items-center gap-2 font-semibold text-slate-700">
+          <input type="checkbox" id="pReplace" checked class="w-4 h-4">
+          Bu bölümün eski listesini sil, yerine bunu koy
+        </label>
+
+        <div class="flex justify-end gap-2 pt-2 border-t">
+          <button type="button" onclick="closePasteModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold cursor-pointer">İptal</button>
+          <button type="button" id="pSave" onclick="savePaste()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold shadow cursor-pointer disabled:opacity-40" disabled>Listeyi Kaydet</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -316,6 +372,7 @@
     window.addEventListener("DOMContentLoaded", () => {
       loadSheetsConfig();
       renderSheetCards();
+      renderPastedCards();
 
       try {
         const local = localStorage.getItem(STORAGE_ITEMS_KEY);
@@ -432,6 +489,217 @@
       }
     }
 
+    // ===== ORTAK TABLO OKUYUCU (başlıkları adından tanır) =====
+    const PASTED_KEY = "kanban_pasted_lists_v1";
+    let pastedLists = {};
+    try { pastedLists = JSON.parse(localStorage.getItem(PASTED_KEY) || "{}") || {}; } catch(e) { pastedLists = {}; }
+
+    function norm(s) {
+      return String(s || "").toLocaleLowerCase("tr-TR")
+        .replace(/ı/g, "i").replace(/i̇/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g")
+        .replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c").replace(/\s+/g, " ").trim();
+    }
+
+    function detectColumns(headerRow) {
+      const h = headerRow.map(norm);
+      const find = (test) => h.findIndex(test);
+      const map = {};
+      map.code = find(x => /\bkod/.test(x) && !/\bad/.test(x));
+      map.name = find(x => /\badi\b|\bad\b|tanim|aciklama/.test(x));
+      map.addr = find(x => (/adres/.test(x) && !/ambar/.test(x)) || /raf yeri|raf adres/.test(x));
+      if (map.addr < 0) map.addr = find(x => /kanban/.test(x) && !/miktar|kod/.test(x));
+      map.qty = find(x => /kapasite/.test(x));
+      if (map.qty < 0) map.qty = find(x => /miktar|adet/.test(x));
+      map.ambar = find(x => /ambar/.test(x));
+      map.kutu = find(x => /kutu tip|^kutu$/.test(x));
+      return map;
+    }
+
+    function cleanCode(v) {
+      let c = String(v || "").trim();
+      if (c.endsWith(".0")) c = c.slice(0, -2);
+      const digits = c.replace(/[.\s,\u00a0]/g, "");
+      if (/^\d{5,12}(-\d{1,3})?$/.test(digits)) return digits;
+      return c;
+    }
+
+    // rows: string[][]  →  { items, map, headerIdx }
+    function parseTableRows(rows, dept) {
+      let headerIdx = -1, map = null;
+      for (let i = 0; i < Math.min(rows.length, 15); i++) {
+        const m = detectColumns(rows[i]);
+        if (m.code >= 0 && (m.name >= 0 || m.addr >= 0)) { headerIdx = i; map = m; break; }
+      }
+      if (!map) {
+        // Başlık bulunamazsa eski sistemdeki sütun sırası kullanılır (B=kod, C=ad, D=miktar, E=adres, F=ambar, G=kutu)
+        const digitCount = (col) => rows.filter(r => /^\d{5,12}/.test(cleanCode(r[col]))).length;
+        map = digitCount(1) >= digitCount(0)
+          ? { code: 1, name: 2, qty: 3, addr: 4, ambar: 5, kutu: 6 }
+          : { code: 0, name: 1, qty: 2, addr: 3, ambar: 4, kutu: 5 };
+      }
+
+      // Tanınmayan tüm başlıklar "ek sütun" olarak sitede gösterilir
+      const extraCols = [];
+      if (headerIdx >= 0) {
+        const used = new Set(Object.values(map).filter(i => i >= 0));
+        const counts = {};
+        rows[headerIdx].forEach((hd, idx) => {
+          const name = String(hd || "").trim();
+          if (!name || used.has(idx)) return;
+          counts[name] = (counts[name] || 0) + 1;
+          extraCols.push({ idx, name: counts[name] > 1 ? `${name} (${counts[name]})` : name });
+        });
+      }
+      const get = (r, idx) => (idx >= 0 && r[idx] !== undefined && r[idx] !== null) ? String(r[idx]).trim() : "";
+      const items = [];
+      const seen = new Set();
+      for (let i = headerIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        const code = cleanCode(get(r, map.code));
+        if (!/^\d{5,12}(-\d{1,3})?$/.test(code)) continue;
+        const key = code + "|" + get(r, map.addr);
+        if (seen.has(key)) continue;
+        seen.add(key);
+
+        let qty = get(r, map.qty);
+        if (qty.endsWith(".0")) qty = qty.slice(0, -2);
+        const addr = get(r, map.addr);
+        let kutu = "Kutu";
+        if (dept === "Talaşlı İmalat" || dept === "Pompa Kumanda" || dept === "Yarımamul") {
+          kutu = "Plastik Kutu";
+        } else if (get(r, map.kutu).toUpperCase().includes("KAZAN")) {
+          kutu = "Kazan";
+        }
+        const p = parseShelfAddress(addr);
+        const extra = {};
+        extraCols.forEach(ec => {
+          const v = get(r, ec.idx);
+          if (v) extra[ec.name] = v.endsWith(".0") && /^\d+\.0$/.test(v) ? v.slice(0, -2) : v;
+        });
+        items.push({
+          extra,
+          dept, code,
+          name: get(r, map.name) || "-",
+          address: addr || "-",
+          raf: p.raf, kat: p.kat, sira: p.sira,
+          ambar: get(r, map.ambar) || "-",
+          kutu,
+          qty: qty || "-"
+        });
+      }
+      return { items, map, headerIdx, header: headerIdx >= 0 ? rows[headerIdx] : null };
+    }
+
+    // Raf → Kat → Sıra sırasına göre diz (R1, R2 ... R10; adresi olmayanlar en sonda)
+    function sortByShelf(items) {
+      const n = (s) => { const m = String(s || "").match(/\d+/); return m ? parseInt(m[0], 10) : Infinity; };
+      return items.slice().sort((a, b) =>
+        (n(a.raf) - n(b.raf)) || (n(a.kat) - n(b.kat)) || (n(a.sira) - n(b.sira)) ||
+        String(a.code).localeCompare(String(b.code))
+      );
+    }
+
+    // ===== YAPIŞTIR MODALI =====
+    let pasteResult = null;
+
+    function requestOpenPasteModal() {
+      if (isAdminOpen) { openPasteModal(); }
+      else { pendingAction = "openPasteModal"; openPasswordModal(); }
+    }
+
+    function openPasteModal() {
+      document.getElementById("pText").value = "";
+      document.getElementById("pPreview").classList.add("hidden");
+      document.getElementById("pSave").disabled = true;
+      if (currentFilter !== "Tümü") document.getElementById("pDept").value = currentFilter;
+      document.getElementById("pasteModal").classList.remove("hidden");
+      setTimeout(() => document.getElementById("pText").focus(), 100);
+    }
+
+    function closePasteModal() {
+      document.getElementById("pasteModal").classList.add("hidden");
+    }
+
+    function previewPaste() {
+      const txt = document.getElementById("pText").value;
+      const dept = document.getElementById("pDept").value;
+      const box = document.getElementById("pPreview");
+      if (!txt.trim()) { box.classList.add("hidden"); document.getElementById("pSave").disabled = true; return; }
+
+      const rows = txt.replace(/\r/g, "").split("\n").map(l => l.split("\t"));
+      pasteResult = parseTableRows(rows, dept);
+      const { items, map, header } = pasteResult;
+
+      const labels = { code: "Kod", name: "Ad", addr: "Adres", qty: "Miktar", ambar: "Ambar", kutu: "Kutu" };
+      document.getElementById("pMap").innerHTML = Object.keys(labels).map(k => {
+        const ok = map[k] >= 0;
+        const colName = ok ? (header ? (header[map[k]] || "").trim() : `${map[k] + 1}. sütun`) : "bulunamadı";
+        return `<span class="px-2 py-0.5 rounded border ${ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-400'}"><b>${labels[k]}:</b> ${colName}</span>`;
+      }).join("");
+
+      document.getElementById("pRows").innerHTML = items.slice(0, 5).map(i =>
+        `<tr class="border-b"><td class="p-1.5 font-mono font-bold text-blue-700">${i.code}</td><td class="p-1.5">${i.name}</td><td class="p-1.5 font-mono">${i.address}</td><td class="p-1.5 font-mono">${i.qty}</td></tr>`
+      ).join("") || `<tr><td class="p-2 text-rose-600">Malzeme kodu olan satır bulunamadı. Başlık satırını da kopyaladığından emin ol.</td></tr>`;
+
+      const ex = [];
+      items.forEach(i => Object.keys(i.extra || {}).forEach(k => { if (!ex.includes(k)) ex.push(k); }));
+      document.getElementById("pInfo").innerText = items.length ? `✅ ${items.length} parça bulundu → [${dept}]` + (ex.length ? `\nEk sütunlar da gösterilecek: ${ex.join(", ")}` : "") : "";
+      box.classList.remove("hidden");
+      document.getElementById("pSave").disabled = items.length === 0;
+    }
+
+    function savePaste() {
+      if (!pasteResult || !pasteResult.items.length) return;
+      const dept = document.getElementById("pDept").value;
+      const replace = document.getElementById("pReplace").checked;
+      const items = pasteResult.items.map(i => ({ ...i, isPasted: true }));
+
+      if (replace || !pastedLists[dept]) {
+        pastedLists[dept] = items;
+      } else {
+        const byCode = new Map(pastedLists[dept].map(i => [i.code, i]));
+        items.forEach(i => byCode.set(i.code, i));
+        pastedLists[dept] = Array.from(byCode.values());
+      }
+      pastedLists[dept] = sortByShelf(pastedLists[dept]);
+      localStorage.setItem(PASTED_KEY, JSON.stringify(pastedLists));
+      rebuildStore(null);
+      closePasteModal();
+      renderPastedCards();
+      setFilter(dept);
+      alert(`✅ [${dept}] listesi kaydedildi: ${pastedLists[dept].length} parça`);
+    }
+
+    function removePasted(dept) {
+      if (!confirm(`[${dept}] için yapıştırılan liste silinsin mi? (Bölüm tekrar Google E-Tablodan çekilir)`)) return;
+      delete pastedLists[dept];
+      localStorage.setItem(PASTED_KEY, JSON.stringify(pastedLists));
+      renderPastedCards();
+      syncLiveSheets(true);
+    }
+
+    function renderPastedCards() {
+      const c = document.getElementById("pastedCardsContainer");
+      if (!c) return;
+      c.innerHTML = Object.keys(pastedLists).map(d => `
+        <div class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg flex items-center justify-between shadow-sm">
+          <div class="text-xs font-bold"><i class="fa-solid fa-paste"></i> [${d}] Yapıştırılan liste – ${pastedLists[d].length} parça</div>
+          <button onclick="removePasted('${d}')" class="text-rose-500 hover:text-rose-700 text-xs p-1" title="Kaldır"><i class="fa-solid fa-trash-can"></i></button>
+        </div>`).join("");
+    }
+
+    // sheetItems: null → mevcut e-tablo verisini koru
+    function rebuildStore(sheetItems) {
+      const manual = store.filter(i => i.isCustom && !i.isPasted);
+      let fromSheets = sheetItems !== null ? sheetItems : store.filter(i => !i.isCustom && !i.isPasted);
+      fromSheets = fromSheets.filter(i => !pastedLists[i.dept]);
+      const pasted = Object.values(pastedLists).flat();
+      store = manual.concat(pasted, fromSheets);
+      localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(store));
+      renderFilterPills();
+      renderUI();
+    }
+
     // ŞİFRE YÖNETİMİ
     function toggleAdminModal() {
       if (isAdminOpen) {
@@ -464,6 +732,9 @@
 
         if (pendingAction === "openSheetModal") {
           openSheetModal();
+        }
+        if (pendingAction === "openPasteModal") {
+          openPasteModal();
         }
         pendingAction = null;
       } else {
@@ -625,9 +896,11 @@
       if (syncIcon) syncIcon.classList.add("fa-spin");
 
       let updatedStore = [];
+      let okCount = 0;
 
       try {
         for (const cfg of sheetsList) {
+          if (pastedLists[cfg.dept]) continue; // bu bölüm yapıştırılan listeden geliyor
           const sheetParam = cfg.sheet ? `&sheet=${encodeURIComponent(cfg.sheet)}` : '';
           const url = `https://docs.google.com/spreadsheets/d/${cfg.id}/gviz/tq?tqx=out:json${sheetParam}&t=${new Date().getTime()}`;
           
@@ -638,69 +911,26 @@
             const parsed = JSON.parse(jsonStr);
 
             if (parsed && parsed.table) {
-              const rows = parsed.table.rows;
-              const cols = parsed.table.cols.map(c => (c.label || "").trim().toLowerCase());
-
-              rows.forEach(r => {
-                const c = r.c;
-                if (!c) return;
-
-                let rowObj = {};
-                cols.forEach((colName, idx) => {
-                  if (c[idx]) {
-                    const val = (c[idx].f !== undefined && c[idx].f !== null) ? c[idx].f : c[idx].v;
-                    rowObj[colName] = (val !== null && val !== undefined) ? String(val).trim() : "";
-                  }
-                });
-
-                const getVal = (idx) => (c[idx] ? ((c[idx].f !== undefined ? c[idx].f : c[idx].v) || "") : "").toString().trim();
-                
-                let code = rowObj["stok kodu"] || rowObj["kod"] || rowObj["malzeme kodu"] || getVal(1) || getVal(0);
-                if (code.endsWith(".0")) code = code.slice(0, -2);
-
-                let name = rowObj["stok adı"] || rowObj["stok adi"] || rowObj["kod adı"] || rowObj["kod adi"] || getVal(2) || getVal(1);
-                let qty = rowObj["kutu kapasitesi"] || rowObj["toplu işleme miktarı"] || rowObj["kanban miktarı"] || rowObj["miktar"] || getVal(3);
-                if (qty.endsWith(".0")) qty = qty.slice(0, -2);
-                if (!qty) qty = "-";
-
-                let addr = rowObj["adresi"] || rowObj["adres"] || rowObj["kanban adresi"] || rowObj["talaşlı i̇malat kanban"] || getVal(4);
-                let ambar = rowObj["ambar adres"] || rowObj["ambar adresi"] || rowObj["ambar"] || getVal(5) || "-";
-                
-                let kutu = "Kutu";
-                if (cfg.dept === "Talaşlı İmalat" || cfg.dept === "Pompa Kumanda" || cfg.dept === "Yarımamul") {
-                  kutu = "Plastik Kutu";
-                } else {
-                  let rawKutu = rowObj["kutu tipi"] || rowObj["kutu"] || getVal(6);
-                  if (rawKutu && rawKutu.toUpperCase().includes("KAZAN")) kutu = "Kazan";
-                }
-
-                if (code && /^\d{5,10}$/.test(code) && code.toLowerCase() !== "stok kodu" && code.toLowerCase() !== "kod") {
-                  const parsedAddr = parseShelfAddress(addr);
-                  updatedStore.push({
-                    dept: cfg.dept,
-                    code,
-                    name: name || "-",
-                    address: addr || "-",
-                    raf: parsedAddr.raf,
-                    kat: parsedAddr.kat,
-                    sira: parsedAddr.sira,
-                    ambar: ambar || "-",
-                    kutu,
-                    qty: qty || "-"
-                  });
-                }
-              });
+              const cellVal = (cell) => {
+                if (!cell) return "";
+                const v = (cell.f !== undefined && cell.f !== null) ? cell.f : cell.v;
+                return (v !== null && v !== undefined) ? String(v).trim() : "";
+              };
+              const labels = parsed.table.cols.map(c => (c.label || "").trim());
+              const grid = [];
+              if (labels.some(l => l)) grid.push(labels);
+              (parsed.table.rows || []).forEach(r => grid.push((r.c || []).map(cellVal)));
+              const res = parseTableRows(grid, cfg.dept);
+              updatedStore.push(...(cfg.dept === "Talaşlı İmalat" ? sortByShelf(res.items) : res.items));
+              okCount++;
             }
           } catch(e) {}
         }
 
-        if (updatedStore.length > 0) {
-          const customItems = store.filter(i => i.isCustom);
-          store = customItems.concat(updatedStore);
-          localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(store));
-
+        if (okCount > 0 || Object.keys(pastedLists).length) {
+          rebuildStore(okCount > 0 ? updatedStore : null);
           const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-          document.getElementById("statusText").innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i> Google E-Tablolar doğrudan senkronize edildi (${store.length} parça).`;
+          document.getElementById("statusText").innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i> Liste güncellendi (${store.length} parça).`;
           document.getElementById("lastSyncTime").innerText = `Son Güncelleme: ${nowStr}`;
         }
 
@@ -731,19 +961,34 @@
           i.sira.toLowerCase().includes(search) ||
           i.ambar.toLowerCase().includes(search) ||
           i.kutu.toLowerCase().includes(search) ||
-          i.qty.toLowerCase().includes(search)
+          i.qty.toLowerCase().includes(search) ||
+          Object.values(i.extra || {}).some(v => String(v).toLowerCase().includes(search))
         );
       }
 
       document.getElementById("resultInfo").innerText = `${filtered.length} kayıt listeleniyor`;
 
+      const shown = filtered.slice(0, 300);
+      const extraKeys = [];
+      shown.forEach(i => Object.keys(i.extra || {}).forEach(k => { if (!extraKeys.includes(k)) extraKeys.push(k); }));
+      document.querySelectorAll(".th-extra").forEach(el => el.remove());
+      const thAct = document.getElementById("thAction");
+      extraKeys.forEach(k => {
+        const th = document.createElement("th");
+        th.className = "th-extra py-3 px-3 text-center text-slate-600";
+        th.textContent = k;
+        thAct.parentNode.insertBefore(th, thAct);
+      });
+      const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
       const tbody = document.getElementById("resultBody");
       if (filtered.length === 0) {
+        document.querySelectorAll(".th-extra").forEach(el => el.remove());
         tbody.innerHTML = `<tr><td colspan="${isAdminOpen ? 11 : 10}" class="text-center py-12 text-slate-400 font-medium">Bu bölüme ait parça listesi bulunmamaktadır.</td></tr>`;
         return;
       }
 
-      tbody.innerHTML = filtered.slice(0, 300).map(item => `
+      tbody.innerHTML = shown.map(item => `
         <tr class="hover:bg-blue-50/50 transition border-b border-slate-100">
           <td class="py-2.5 px-3 font-semibold text-slate-700 whitespace-nowrap">
             <span class="inline-block px-2 py-0.5 rounded text-[11px] bg-slate-100 border text-slate-600 font-medium">${item.dept}</span>
@@ -767,6 +1012,7 @@
               ${item.qty}
             </span>
           </td>
+          ${extraKeys.map(k => `<td class="py-2.5 px-3 text-center text-xs text-slate-700">${item.extra && item.extra[k] ? esc(item.extra[k]) : '<span class="text-slate-300">-</span>'}</td>`).join("")}
           ${isAdminOpen ? `
             <td class="py-2.5 px-3 text-center whitespace-nowrap">
               <button onclick="deleteItem('${item.code}', '${item.dept}')" class="text-rose-500 hover:text-rose-700 p-1 transition cursor-pointer" title="Sil">
