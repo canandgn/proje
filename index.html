@@ -39,7 +39,7 @@
         </button>
 
         <!-- TABLODAN YAPIŞTIR BUTONU -->
-        <button onclick="requestOpenPasteModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow transition active:scale-95 cursor-pointer">
+        <button id="excelUploadBtn" onclick="requestOpenPasteModal()" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow transition active:scale-95 cursor-pointer">
           <i class="fa-solid fa-paste"></i>
           <span>Excel Yükle</span>
         </button>
@@ -827,12 +827,15 @@
       if (isAdminOpen) {
         uploadSec.classList.remove("hidden");
         addBtn.classList.remove("hidden");
+        document.getElementById("excelUploadBtn").classList.remove("hidden");
         thAction.classList.remove("hidden");
         lockIcon.className = "fa-solid fa-lock-open text-emerald-400";
         btnText.innerText = "Çıkış";
       } else {
         uploadSec.classList.add("hidden");
         addBtn.classList.add("hidden");
+        document.getElementById("excelUploadBtn").classList.add("hidden");
+        closePasteModal();
         thAction.classList.add("hidden");
         lockIcon.className = "fa-solid fa-lock text-amber-400";
         btnText.innerText = "Yönetici";
