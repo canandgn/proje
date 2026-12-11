@@ -7,6 +7,7 @@
   <!-- Tailwind CSS & FontAwesome -->
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
   <style>
     * { -webkit-tap-highlight-color: transparent; }
     .card-shadow { box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.06); }
@@ -40,7 +41,7 @@
         <!-- TABLODAN YAPIŞTIR BUTONU -->
         <button onclick="requestOpenPasteModal()" class="bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow transition active:scale-95 cursor-pointer">
           <i class="fa-solid fa-paste"></i>
-          <span>Tablodan Yapıştır</span>
+          <span>Excel Yükle</span>
         </button>
 
         <!-- YÖNETİCİ GİRİŞİ BUTONU -->
@@ -193,7 +194,7 @@
     <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-5 space-y-3 border border-slate-100 max-h-[92vh] overflow-y-auto">
       <div class="flex items-center justify-between border-b pb-2">
         <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
-          <i class="fa-solid fa-paste text-emerald-600"></i> Tablodan Kopyala – Yapıştır
+          <i class="fa-solid fa-file-excel text-emerald-600"></i> Excel Yükle / Tablodan Yapıştır
         </h3>
         <button onclick="closePasteModal()" class="text-slate-400 hover:text-slate-600 text-base cursor-pointer">✖</button>
       </div>
@@ -210,6 +211,11 @@
           </select>
         </div>
 
+        <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
+          <label class="block font-semibold text-emerald-900 mb-1"><i class="fa-solid fa-file-excel"></i> Excel dosyası seç (.xlsx)</label>
+          <input type="file" id="pFile" accept=".xlsx,.xls,.csv" onchange="handleExcelFile(event)" class="w-full text-xs">
+        </div>
+        <div class="text-center text-[10px] text-slate-400 font-bold">— veya —</div>
         <div>
           <label class="block font-semibold text-slate-700 mb-1">Excel / Google E-Tablodan kopyaladığın satırları buraya yapıştır *</label>
           <textarea id="pText" oninput="previewPaste()" rows="6" placeholder="Başlık satırıyla birlikte seç → Ctrl+C → buraya Ctrl+V&#10;(Malzeme KOD, Malzeme Adı, Kanban / Raf Yeri, Miktar ...)" class="w-full border border-slate-300 rounded-lg p-2.5 font-mono text-[11px]"></textarea>
@@ -360,6 +366,12 @@
       { id: "11NAiDDg3HoUUzztYeZ5B4XcQA4kIkw3ynzCifoMp_Yc", sheet: "Toplu Liste", dept: "Montaj" },
       { id: "1NIDTg038eeXpaWAOPvTLPkPilUia1uiP6delLNVS1zg", sheet: "Toplu Liste", dept: "Kol" },
       { id: "1N87Wa0fKetxCL7QB4-l6NgFY4kUcGWXvNCF1QCEA4ME", sheet: "Güncel Liste", dept: "Talaşlı İmalat" }
+    ];
+
+    // GitHub'daki Excel dosyaları: bu dosya varsa o bölüm herkes için buradan okunur
+    // (Güncellemek için GitHub'a aynı adla yeni Excel'i yüklemek yeterli)
+    const FILE_SOURCES = [
+      { file: "talasli.xlsx", dept: "Talaşlı İmalat" }
     ];
 
     let sheetsList = [];
@@ -622,6 +634,8 @@
 
     function openPasteModal() {
       document.getElementById("pText").value = "";
+      document.getElementById("pFile").value = "";
+      lastRows = null;
       document.getElementById("pPreview").classList.add("hidden");
       document.getElementById("pSave").disabled = true;
       if (currentFilter !== "Tümü") document.getElementById("pDept").value = currentFilter;
@@ -633,13 +647,46 @@
       document.getElementById("pasteModal").classList.add("hidden");
     }
 
+    function excelToRows(buf) {
+      const wb = XLSX.read(buf, { type: "array" });
+      // En çok malzeme kodu bulunan sayfayı seç
+      let best = null, bestN = -1;
+      wb.SheetNames.forEach(n => {
+        const rows = XLSX.utils.sheet_to_json(wb.Sheets[n], { header: 1, raw: false, defval: "" });
+        const cnt = parseTableRows(rows, "x").items.length;
+        if (cnt > bestN) { bestN = cnt; best = rows; }
+      });
+      return best || [];
+    }
+
+    async function handleExcelFile(e) {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      if (typeof XLSX === "undefined") { alert("Excel okuyucu yüklenemedi, internet bağlantısını kontrol edin."); return; }
+      try {
+        const rows = excelToRows(new Uint8Array(await f.arrayBuffer()));
+        document.getElementById("pText").value = "";
+        lastRows = rows;
+        showPreview(rows);
+      } catch (err) { alert("Dosya okunamadı: " + err.message); }
+    }
+
     function previewPaste() {
+      if (lastRows && !document.getElementById("pText").value.trim()) { showPreview(lastRows); return; }
+      lastRows = null;
       const txt = document.getElementById("pText").value;
       const dept = document.getElementById("pDept").value;
       const box = document.getElementById("pPreview");
       if (!txt.trim()) { box.classList.add("hidden"); document.getElementById("pSave").disabled = true; return; }
 
       const rows = txt.replace(/\r/g, "").split("\n").map(l => l.split("\t"));
+      showPreview(rows);
+    }
+
+    let lastRows = null;
+    function showPreview(rows) {
+      const dept = document.getElementById("pDept").value;
+      const box = document.getElementById("pPreview");
       pasteResult = parseTableRows(rows, dept);
       const { items, map, header } = pasteResult;
 
@@ -911,9 +958,26 @@
       let updatedStore = [];
       let okCount = 0;
 
+      const fileDepts = new Set();
       try {
+        for (const fs of FILE_SOURCES) {
+          if (pastedLists[fs.dept] || typeof XLSX === "undefined") continue;
+          try {
+            const r = await fetch(`${fs.file}?t=${Date.now()}`);
+            if (!r.ok) continue;
+            const rows = excelToRows(new Uint8Array(await r.arrayBuffer()));
+            const res = parseTableRows(rows, fs.dept);
+            if (res.items.length) {
+              updatedStore.push(...sortByShelf(res.items));
+              fileDepts.add(fs.dept);
+              okCount++;
+            }
+          } catch (e) {}
+        }
+
         for (const cfg of sheetsList) {
           if (pastedLists[cfg.dept]) continue; // bu bölüm yapıştırılan listeden geliyor
+          if (fileDepts.has(cfg.dept)) continue; // bu bölüm GitHub'daki Excel'den geliyor
           const sheetParam = cfg.sheet ? `&sheet=${encodeURIComponent(cfg.sheet)}` : '';
           const url = `https://docs.google.com/spreadsheets/d/${cfg.id}/gviz/tq?tqx=out:json${sheetParam}&t=${new Date().getTime()}`;
           
