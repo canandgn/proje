@@ -3,6 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<meta property="og:title" content="Önallar Kanban Kart ve Adres Takip">
+<meta property="og:description" content="Malzeme kodunu yazın, rafını bulun">
 <title>Kanban Kart ve Adres Takip Paneli</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
 <style>
@@ -145,6 +148,25 @@
     td.act .btn { justify-self:start; }
     td.code,td.name { font-size:16px; }
     td.addr span { justify-self:start; }
+    .in { font-size:16px; }
+    .wrap { padding-left:max(12px,env(safe-area-inset-left)); padding-right:max(12px,env(safe-area-inset-right)); }
+    .tabs { margin:0 -12px; padding-left:12px; padding-right:12px; scrollbar-width:none; }
+    .tabs::-webkit-scrollbar { display:none; }
+    .tab { padding:10px 15px; }
+    .x { width:44px; height:44px; }
+    /* Malzeme kartı: kod ve adres üstte, raf / kat / sıra büyük */
+    table.k tr { display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px 10px; padding:14px 16px; }
+    table.k td { display:block; padding:0; grid-column:span 3; order:5; font-size:14px; overflow-wrap:anywhere; }
+    table.k td.nil { display:none; }
+    table.k td::before { display:block; font-size:12px; }
+    table.k td.code { order:1; font-size:19px; }
+    table.k td.addr { order:2; text-align:right; }
+    table.k td.name { order:3; grid-column:1 / -1; font-size:15px; min-width:0; }
+    table.k td.code::before, table.k td.addr::before, table.k td.name::before { content:none; }
+    table.k td.shelf { order:4; grid-column:span 2; text-align:center; background:var(--blue-s); border-radius:10px; padding:6px 4px; font-size:19px; white-space:normal; }
+    table.k td.shelf::before { font-weight:400; }
+    table.k td.act { order:6; grid-column:1 / -1; }
+    table.k td.act::before { content:none; }
   }
   @media print { header .btn,.find,.status,.bh .btn,.more { display:none !important; } body { background:#fff; } }
 </style>
@@ -178,6 +200,10 @@
     <span id="localText"></span>
     <button class="btn sm" data-act="migrate">Herkese yayınla</button>
   </div>
+  <div class="banner" id="gsBanner" hidden>
+    <span id="gsText"></span>
+    <button class="btn sm" data-act="secure">Siteye kopyala</button>
+  </div>
   <button class="btn sm" id="undoBtn" data-act="restore" style="margin-bottom:14px" hidden></button>
   <div id="list"></div>
 </main>
@@ -208,12 +234,18 @@
       </div>
     </details>
     <div class="err" id="upErr" role="alert" hidden></div>
-    <p class="hint">Yüklediğiniz dosyayı linki bilen herkes görebilir ve indirebilir.</p>
+    <p class="hint">Yüklediğiniz dosyayı linki bilen herkes görür. İndir düğmesi yalnızca yöneticide çıkar.</p>
     <div class="foot">
       <button class="btn" data-act="key">Şifre / anahtar değiştir</button>
       <button class="btn main" id="pubBtn" data-act="publish" disabled>Herkese yayınla</button>
     </div>
   </div>
+</dialog>
+
+<!-- SİLİNENLER -->
+<dialog id="trDlg" aria-labelledby="trT">
+  <div class="dh"><h2 id="trT">Silinenler</h2><button class="x" data-act="close" aria-label="Kapat">×</button></div>
+  <div class="db"><p class="hint">Sildiğiniz veya yerine yenisini koyduğunuz listeler burada saklanır.</p><div class="err" id="trErr" role="alert" hidden></div><div id="trList" style="display:grid;gap:10px"></div></div>
 </dialog>
 
 <!-- YÜKLENDİ -->
@@ -557,7 +589,9 @@ async function gh(path, opt = {}) {
   if (!r.ok) throw ghError(r.status, opt.method);
   return opt.raw ? r : r.json();
 }
-const clean = d => ({ version: d?.version || "", items: Array.isArray(d?.items) ? d.items : [], parts: Array.isArray(d?.parts) ? d.parts : [], hidden: Array.isArray(d?.hidden) ? d.hidden : [] });
+const clean = d => ({ version: d?.version || "", items: Array.isArray(d?.items) ? d.items : [], parts: Array.isArray(d?.parts) ? d.parts : [], hidden: Array.isArray(d?.hidden) ? d.hidden : [], trash: Array.isArray(d?.trash) ? d.trash : [] });
+// Silinen veya yerine yenisi konan listeler dosyasıyla birlikte saklanır, "Silinenler" penceresinden geri alınır
+const toTrash = (c, test) => { const at = new Date().toISOString(); c.trash.push(...c.items.filter(test).map(i => ({ ...i, gone: at }))); c.items = c.items.filter(i => !test(i)); };
 const base64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(",")[1] || ""); f.onerror = () => no(new Error("Dosya okunamadı.")); f.readAsDataURL(blob); });
 
 // Dosyalar ve liste tek seferde kaydedilir; yarım kalan yükleme sitede görünmez
@@ -575,11 +609,11 @@ async function commit(message, uploads, change) {
     const treeSha = (await gh(`/git/commits/${head}`)).tree.sha;
     const paths = new Set((await gh(`/git/trees/${treeSha}?recursive=1`)).tree.map(x => x.path));
     const cur = clean(paths.has(DATA) ? await (await gh(`/contents/${DATA}?ref=${head}`, { raw: true })).json() : null);
-    const before = cur.items.map(i => i.path).filter(Boolean);
+    const before = [...cur.items, ...cur.trash].map(i => i.path).filter(Boolean);
     change(cur);
-    cur.hidden = cur.hidden.filter(x => x.s.startsWith("base:") || cur.items.some(i => i.id === x.s));
+    cur.hidden = cur.hidden.filter(x => x.s.startsWith("base:") || [...cur.items, ...cur.trash].some(i => i.id === x.s));
     cur.version = newId();
-    const after = new Set(cur.items.map(i => i.path));
+    const after = new Set([...cur.items, ...cur.trash].map(i => i.path));
     const tree = [...blobs, { path: DATA, mode: "100644", type: "blob", content: JSON.stringify(cur, null, 1) },
       ...before.filter(p => !after.has(p) && paths.has(p) && p.startsWith(DIR + "/")).map(path => ({ path, mode: "100644", type: "blob", sha: null }))];
     const t = await gh("/git/trees", { method: "POST", body: { base_tree: treeSha, tree } });
@@ -659,8 +693,11 @@ async function loadItem(it) {
   if (loaded.has(it.id) && !loaded.get(it.id).error && it.kind !== "google") return;
   try {
     if (it.kind === "table" || it.kind === "google") {
+      let g;
+      if (it.kind === "google") try { cache[it.id] = g = toTable(await readGoogle(it.sheetId, "", it.gid)); }
+        catch (e) { if (!cache[it.id]) throw new Error("Liste şu an okunamıyor, birazdan yenileyin."); g = cache[it.id]; stale = true; }  // bağlantı yoksa son okunan hali
       const list = it.kind === "google"
-        ? [{ sheet: "", t: toTable(await readGoogle(it.sheetId, "", it.gid)) }].filter(x => x.t)
+        ? [{ sheet: "", t: g }].filter(x => x.t)
         : tablesOf(new Uint8Array(await (await fileBlob(it)).arrayBuffer()), it.name);
       loaded.set(it.id, { blocks: list.map((x, i) => ({ id: it.id + "#" + i, tab: it.tab, title: x.sheet || it.tab, sub: it.name, cols: x.t.cols, rows: index(x.t.rows), notes: x.t.notes, item: i ? null : it })) });
       if (!list.length) loaded.set(it.id, { error: "Bu dosyada gösterilecek satır yok." });
@@ -742,8 +779,9 @@ function render() {
   $("tabs").innerHTML = ["Tümü", ...names].map(t => `<button class="tab ${t === tab ? "on" : ""}" ${t === tab ? 'aria-current="true"' : ""} data-act="tab" data-v="${esc(t)}">${esc(t)}<b>${count(t).toLocaleString("tr-TR")}</b></button>`).join("");
   $("tabs").scrollLeft = keepX;
   $("tabNames").innerHTML = names.map(n => `<option>${esc(n)}</option>`).join("");
-  const gone = data.hidden.filter(x => tab === "Tümü" || x.t === tab).length;
-  $("undoBtn").hidden = !token() || !gone; $("undoBtn").textContent = `Silinenleri geri getir (${gone})`;
+  const gone = data.hidden.length + data.trash.length, gs = data.items.filter(i => i.kind === "google").length;
+  $("gsBanner").hidden = !token() || !gs; $("gsText").textContent = `${gs} liste Google E-Tablo’dan okunuyor. E-tablolara sizden başka kimse ulaşamasın istiyorsanız listeleri siteye kopyalayın, sonra Google’da paylaşımı kapatın.`;
+  $("undoBtn").hidden = !token() || !gone; $("undoBtn").textContent = `Silinenler (${gone})`;
   $("partBtn").hidden = $("upBtn").hidden = !token(); $("logText").textContent = token() ? "Çıkış" : "Yönetici";
 
   const shown = all.filter(b => (tab === "Tümü" || b.tab === tab) && (b.n || (b.rows && !ts.length && b.item)));
@@ -766,12 +804,13 @@ function render() {
 }
 function blockHtml(b, ts) {
   const it = b.item;
-  const acts = !it ? (token() && b.id.startsWith("base:") ? `<button class="btn sm del" data-act="delBase" data-v="${esc(b.tab)}">Listeyi sil</button>` : "") : [
-    it.kind === "google" ? `<a class="btn sm" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(it.sheetId)}/edit">E-Tabloyu aç</a>`
+  const dl = `<button class="btn sm" data-act="dl" data-v="${esc(b.id)}">İndir</button>`;
+  const acts = !token() ? "" : !it ? (b.id.startsWith("base:") ? `${dl}<button class="btn sm del" data-act="delBase" data-v="${esc(b.tab)}">Listeyi sil</button>` : "") : [
+    it.kind === "google" ? `<a class="btn sm" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(it.sheetId)}/edit">E-Tabloyu aç</a>${b.rows ? dl : ""}`
       : `<a class="btn sm" href="${esc(fileUrl(it))}" download="${esc(it.name)}">İndir</a>`,
     token() ? `<button class="btn sm del" data-act="delItem" data-v="${esc(it.id)}">${b.rows ? "Listeyi sil" : "Sil"}</button>` : ""].join("");
   const where = b.title !== b.tab ? b.tab : "";
-  const sub = [where, b.sub, b.rows ? `${b.n.toLocaleString("tr-TR")} satır` : ""].filter(Boolean).join(" · ");
+  const sub = [where, token() || b.media || b.bad ? b.sub : "", b.rows ? `${b.n.toLocaleString("tr-TR")} satır` : ""].filter(Boolean).join(" · ");
   let h = `<div class="bh"><div><h2>${esc(b.title)}</h2><p>${esc(sub)}</p></div>${acts}</div>`;
   if (b.media) return h + mediaHtml(b, ts);
   if (!b.rows) return h;
@@ -783,7 +822,7 @@ function blockHtml(b, ts) {
     rows = rows.slice().sort((x, y) => { const a = x.c[v.col], c = y.c[v.col]; return !a || !c ? (a ? -1 : c ? 1 : 0) : co.compare(a, c) * v.dir; });
   }
   const canDel = token(), parts = b.id.startsWith("parts:");
-  h += `<div class="tw"><table><thead><tr>${b.cols.map((c, i) => `<th${v.col === i ? ` aria-sort="${v.dir > 0 ? "ascending" : "descending"}"` : ""}><button data-act="sort" data-id="${esc(b.id)}" data-v="${i}">${esc(c.n)}${v.col === i ? (v.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}${canDel ? `<th class="act"></th>` : ""}</tr></thead><tbody>`;
+  h += `<div class="tw"><table${b.cols.some(c => c.role === "code") ? ' class="k"' : ""}><thead><tr>${b.cols.map((c, i) => `<th${v.col === i ? ` aria-sort="${v.dir > 0 ? "ascending" : "descending"}"` : ""}><button data-act="sort" data-id="${esc(b.id)}" data-v="${i}">${esc(c.n)}${v.col === i ? (v.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}${canDel ? `<th class="act"></th>` : ""}</tr></thead><tbody>`;
   h += rows.slice(0, limit).map(r => `<tr>${b.cols.map((c, i) => { const x = r.c[i]; return `<td class="${c.role}${x ? "" : " nil"}" data-l="${esc(c.n)}">${x ? (c.role === "addr" ? `<span>${hl(x, ts)}</span>` : hl(x, ts)) : ""}</td>`; }).join("")}${canDel ? `<td class="act" data-l=""><button class="btn sm del" ${parts ? `data-act="delPart" data-v="${esc(r.part)}"` : `data-act="delRow" data-id="${esc(srcOf(b))}" data-t="${esc(b.tab)}" data-v="${esc(rowKey(b, r))}"`}>Sil</button></td>` : ""}</tr>`).join("");
   h += "</tbody></table></div>";
   if (rows.length > limit) h += `<button class="more" data-act="all" data-id="${esc(b.id)}">Tümünü göster (${rows.length.toLocaleString("tr-TR")} satır)</button>`;
@@ -799,7 +838,7 @@ function mediaHtml(b) {
   if (it.kind === "text") return `<div class="media"><pre>${esc(b.text)}</pre></div>`;
   if (it.kind === "office") return memory.has(it.id) ? `<div class="note">Önizleme, dosya yayına çıktıktan sonra sayfayı yenileyince görünür.</div>`
     : `<div class="media"><iframe title="${esc(it.name)}" src="https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(new URL(it.path, location.href).href)}"></iframe></div>`;
-  return `<div class="note">Bu dosya türü sayfada açılamıyor, İndir düğmesiyle açabilirsiniz.</div>`;
+  return `<div class="note">Bu dosya türü sayfada gösterilemiyor.</div>`;
 }
 
 // ===== YÜKLEME =====
@@ -899,8 +938,10 @@ function publish(btn, list, extra, done) {
   return run(btn, "upErr", async () => {
     const items = list.map(toItem);
     const d = await commit(`Yükleme: ${items.length} dosya`, list.flatMap((q, i) => q.file ? [{ path: items[i].path, file: q.file }] : []), cur => {
-      const over = new Set(items.filter(i => ["table", "google"].includes(i.kind) && !i.add).map(i => i.tab));
-      cur.items = cur.items.filter(i => !items.some(n => n.id === i.id) && !(over.has(i.tab) && ["table", "google"].includes(i.kind))).concat(items);
+      const over = new Set(items.filter((i, n) => ["table", "google"].includes(i.kind) && !i.add && !list[n].keep).map(i => i.tab));
+      cur.items = cur.items.filter(i => !items.some(n => n.id === i.id));
+      toTrash(cur, i => over.has(i.tab) && ["table", "google"].includes(i.kind));
+      cur.items.push(...items);
       extra?.(cur);
     });
     list.forEach(q => q.file && memory.set(q.id, q.kind === "pdf" ? new Blob([q.file], { type: "application/pdf" }) : q.file));
@@ -942,6 +983,16 @@ function migrate(btn) {
   }, () => { Object.values(OLD).forEach(store.del); showLocal(); });
 }
 
+function drawTrash() {
+  showErr("trErr", "");
+  const day = d => new Date(d).toLocaleString("tr-TR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+  const row = (title, sub, act) => `<div class="item"><div class="top"><div><strong>${esc(title)}</strong><span class="hint">${esc(sub)}</span></div><button class="btn sm" ${act}>Geri getir</button></div></div>`;
+  const tabs = [...new Set(data.hidden.map(x => x.t))], n = t => data.hidden.filter(x => x.t === t && x.k !== "*").length;
+  $("trList").innerHTML = data.trash.slice().reverse().map(x => row(x.name, `${x.tab} · ${day(x.gone)}`, `data-act="backItem" data-v="${esc(x.id)}"`)).join("")
+    + tabs.filter(n).map(t => row(`${n(t)} satır`, `${t} bölümünden silindi`, `data-act="backRows" data-v="rows" data-t="${esc(t)}"`)).join("")
+    + tabs.filter(t => data.hidden.some(x => x.t === t && x.k === "*")).map(t => row(`${t}, ilk hazır liste`, replaced(t) ? "Bölümdeki şimdiki liste silinirse görünür" : t, `data-act="backRows" data-v="list" data-t="${esc(t)}"`)).join("");
+}
+
 // ===== OLAYLAR =====
 const actions = {
   refresh() { load(); },
@@ -974,7 +1025,7 @@ const actions = {
   },
   delItem(b) {
     const it = data.items.find(i => i.id === b.dataset.v);
-    if (it && confirm(`“${it.name}” herkes için siteden kaldırılsın mı?`)) run(b, "", async () => applied(await commit("Dosya silindi", [], c => { c.items = c.items.filter(i => i.id !== it.id); })));
+    if (it && confirm(`“${it.name}” herkes için siteden kaldırılsın mı? Silinenler’den geri alabilirsiniz.`)) run(b, "", async () => applied(await commit("Dosya silindi", [], c => toTrash(c, i => i.id === it.id))));
   },
   delRow(b) {
     const { id: s, t, v: k } = b.dataset;
@@ -984,13 +1035,43 @@ const actions = {
     const t = b.dataset.v;
     if (confirm(`${t} listesinin tamamı herkes için silinsin mi?`)) run(b, "", async () => applied(await commit("Liste silindi", [], c => { c.hidden.push({ s: "base:" + t, t, k: "*" }); })));
   },
-  restore(b) {
-    const t = tab;
-    if (confirm(`${t === "Tümü" ? "Tüm bölümlerde" : t + " bölümünde"} sildiğiniz satırlar geri gelsin mi?`)) run(b, "", async () => applied(await commit("Silinenler geri getirildi", [], c => { c.hidden = c.hidden.filter(x => t !== "Tümü" && x.t !== t); })));
+  restore() { drawTrash(); $("trDlg").showModal(); },
+  backItem(b) {
+    const id = b.dataset.v, x = data.trash.find(t => t.id === id); if (!x) return;
+    run(b, "trErr", async () => { const d = await commit("Silinen geri getirildi", [], c => {
+      const t = c.trash.find(i => i.id === id); if (!t) return;
+      c.trash = c.trash.filter(i => i.id !== id);
+      if (t.part) return c.parts.push(t.part);
+      const { gone, ...it } = t;
+      if (["table", "google"].includes(it.kind) && c.items.some(i => i.tab === it.tab && ["table", "google"].includes(i.kind))) it.add = true;  // şimdiki listeyi ezmesin
+      c.items.push(it);
+    }); $("trDlg").close(); await applied(d, x.tab); });
+  },
+  backRows(b) {
+    const { t, v } = b.dataset, test = x => x.t === t && (v === "list") === (x.k === "*");
+    run(b, "trErr", async () => { const d = await commit("Silinenler geri getirildi", [], c => { c.hidden = c.hidden.filter(x => !test(x)); }); $("trDlg").close(); await applied(d, t); });
+  },
+  dl(b) {
+    const x = blocks().find(k => k.id === b.dataset.v); if (!x) return;
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet([x.cols.map(c => c.n), ...x.rows.map(r => r.c)]), "Liste");
+    XLSX.writeFile(wb, x.tab.replace(/[\\/:*?"<>|]/g, " ") + ".xlsx");
+  },
+  secure(b) {
+    const gs = data.items.filter(i => i.kind === "google");
+    if (!confirm(`${gs.length} liste siteye kopyalansın mı? Bundan sonra Google E-Tablo’daki değişiklikler siteye kendiliğinden gelmez.`)) return;
+    let list;
+    run(b, "", async () => {
+      list = await Promise.all(gs.map(async g => {
+        let grid; try { grid = await readGoogle(g.sheetId, "", g.gid); } catch { throw new Error(`${g.tab} e-tablosu okunamadı, hiçbir şey değiştirilmedi. Paylaşımı açık olmalı.`); }
+        const n = toTable(grid)?.rows.length; if (!n) throw new Error(`${g.tab} e-tablosu boş görünüyor, hiçbir şey değiştirilmedi.`);
+        const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(grid.map(r => r.map(v => String(v ?? "")))), "Liste");
+        return { id: newId(), tab: g.tab, name: g.tab.replace(/[\\/:*?"<>|]/g, " ") + ".xlsx", kind: "table", add: !!g.add, keep: true, info: `${n} satır`, file: new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx", compression: true })]) };
+      }));
+    }).then(() => { if (list) return publish(b, list, c => toTrash(c, i => gs.some(g => g.id === i.id))); });
   },
   delPart(b) {
     const p = data.parts.find(i => i.id === b.dataset.v);
-    if (p && confirm(`${p.code} kodlu malzeme herkes için silinsin mi?`)) run(b, "", async () => applied(await commit("Malzeme silindi", [], c => { c.parts = c.parts.filter(i => i.id !== p.id); })));
+    if (p && confirm(`${p.code} kodlu malzeme herkes için silinsin mi?`)) run(b, "", async () => applied(await commit("Malzeme silindi", [], c => { c.parts = c.parts.filter(i => i.id !== p.id); c.trash.push({ id: p.id, tab: p.tab, name: `${p.code} ${p.name}`, part: p, gone: new Date().toISOString() }); })));
   }
 };
 document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b) actions[b.dataset.act](b); });
