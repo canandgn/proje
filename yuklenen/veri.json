@@ -1,33 +1,22 @@
 {
- "version": "mxzqnc362i36",
- "items": [
+ "version": "mxzzbh96bos",
+ "items": [],
+ "parts": [],
+ "hidden": [
   {
-   "id": "mxzq46mi6hmw",
-   "tab": "Talaşlı İmalat",
-   "name": "Talaşlı İmalat.xlsx",
-   "kind": "table",
-   "date": "2026-12-23T06:00:08.748Z",
-   "path": "yuklenen/mxzq46mi6hmw.xlsx",
-   "size": 93869
+   "s": "base:Montaj",
+   "t": "Montaj",
+   "k": "*"
   },
   {
-   "id": "mxzq46qjbk9n",
-   "tab": "Kol",
-   "name": "Kol.xlsx",
-   "kind": "table",
-   "date": "2026-12-23T06:00:08.748Z",
-   "path": "yuklenen/mxzq46qjbk9n.xlsx",
-   "size": 62928
+   "s": "base:Kol",
+   "t": "Kol",
+   "k": "*"
   },
   {
-   "id": "mxzqmvf6cjy0",
-   "tab": "Yarımamul",
-   "name": "sonYARIMAMUL Kanban Listesi 17.12.xlsx",
-   "kind": "table",
-   "date": "2026-12-23T06:14:50.224Z",
-   "path": "yuklenen/mxzqmvf6cjy0.xlsx",
-   "size": 26161
+   "s": "base:Talaşlı İmalat",
+   "t": "Talaşlı İmalat",
+   "k": "*"
   }
- ],
- "parts": []
+ ]
 }
