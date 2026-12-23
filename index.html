@@ -1,1144 +1,866 @@
 <!DOCTYPE html>
 <html lang="tr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>Kanban Kart ve Adres Takip Paneli</title>
-  <!-- Tailwind CSS & FontAwesome -->
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-  <style>
-    * { -webkit-tap-highlight-color: transparent; }
-    .card-shadow { box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.06); }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanban Kart ve Adres Takip Paneli</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha384-vtjasyidUo0kW94K5MXDXntzOJpQgBKXmE7e2Ga4LG0skTTLeBi97eFAXsqewJjw" crossorigin="anonymous"></script>
+<style>
+  :root {
+    --ink:#14213a; --muted:#5d6b82; --line:#dfe5ee; --bg:#eef2f7; --card:#fff; --soft:#f6f8fb;
+    --blue:#1f5fd6; --blue-d:#174cb0; --blue-s:#e8f0fe; --green:#0c7a51; --green-s:#e4f6ee;
+    --amber:#7a4b00; --amber-s:#fff3d6; --red:#b8263c; --red-s:#fdecef;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; background:var(--bg); color:var(--ink); font:15px/1.45 "Segoe UI",system-ui,-apple-system,Roboto,sans-serif; }
+  [hidden] { display:none !important; }
+  button,input,select,textarea { font:inherit; color:inherit; }
+  button { cursor:pointer; }
+  :focus-visible { outline:3px solid #8db4ff; outline-offset:2px; }
+  svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+  .wrap { max-width:1320px; margin:0 auto; padding:0 20px; }
+
+  header { background:var(--ink); color:#fff; }
+  header .wrap { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding-top:16px; padding-bottom:16px; }
+  .brand { margin-right:auto; }
+  h1 { margin:0; font-size:21px; font-weight:700; letter-spacing:-.2px; }
+  .brand p { margin:2px 0 0; font-size:13px; color:#aebbd0; }
+
+  .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 16px; border:1px solid var(--line); border-radius:10px; background:#fff; font-weight:600; font-size:14px; text-decoration:none; color:var(--ink); white-space:nowrap; }
+  .btn:hover { background:var(--soft); }
+  .btn.main { background:var(--blue); border-color:var(--blue); color:#fff; }
+  .btn.main:hover { background:var(--blue-d); }
+  .btn.dark { background:transparent; border-color:#3a4a68; color:#fff; }
+  .btn.dark:hover { background:#22314f; }
+  .btn.sm { min-height:36px; padding:0 12px; font-size:13px; }
+  .btn.del { color:var(--red); }
+  .btn:disabled { opacity:.5; cursor:default; }
+
+  .find { position:sticky; top:0; z-index:20; background:var(--bg); padding:16px 0 10px; border-bottom:1px solid transparent; }
+  .search { position:relative; }
+  .search svg { position:absolute; left:16px; top:17px; color:var(--muted); width:20px; height:20px; }
+  .search input { width:100%; height:54px; padding:0 16px 0 48px; border:1px solid #c6d0de; border-radius:14px; background:#fff; font-size:17px; }
+  .tabs { display:flex; gap:8px; overflow-x:auto; padding:12px 2px 6px; scrollbar-width:thin; scrollbar-color:#c3cddb transparent; }
+  .tab { flex:none; border:1px solid var(--line); background:#fff; border-radius:999px; padding:8px 14px; font-weight:600; font-size:14px; }
+  .tab b { font-weight:600; color:var(--muted); margin-left:5px; font-variant-numeric:tabular-nums; }
+  .tab.on { background:var(--ink); border-color:var(--ink); color:#fff; }
+  .tab.on b { color:#b9c6db; }
+
+  .status { display:flex; gap:8px; align-items:center; font-size:13px; color:var(--muted); margin:8px 0 14px; min-height:20px; }
+  .banner { display:flex; flex-wrap:wrap; align-items:center; gap:12px; background:var(--amber-s); color:var(--amber); border-radius:12px; padding:12px 16px; margin-bottom:14px; font-size:14px; }
+  .banner span { flex:1 1 260px; }
+
+  .block { background:var(--card); border:1px solid var(--line); border-radius:14px; margin-bottom:18px; overflow:hidden; }
+  .bh { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:14px 16px; }
+  .bh > div { margin-right:auto; min-width:0; }
+  h2 { margin:0; font-size:16px; overflow-wrap:anywhere; }
+  .bh p { margin:2px 0 0; font-size:13px; color:var(--muted); overflow-wrap:anywhere; }
+  .note { padding:0 16px 12px; font-size:13px; color:var(--muted); white-space:pre-line; }
+  .tw { overflow-x:auto; border-top:1px solid var(--line); }
+  table { width:100%; border-collapse:collapse; font-size:14px; }
+  th { background:var(--soft); text-align:left; font-size:13px; font-weight:600; color:var(--muted); padding:0; border-bottom:1px solid var(--line); }
+  th button { width:100%; border:0; background:none; text-align:left; font-weight:600; padding:10px 12px; min-width:64px; }
+  th button:hover { color:var(--blue); }
+  td { padding:10px 12px; border-bottom:1px solid #edf1f6; vertical-align:top; white-space:pre-line; max-width:380px; overflow-wrap:break-word; }
+  tbody tr:hover { background:#f8fafd; }
+  td.code { font-weight:700; color:var(--blue); white-space:nowrap; font-variant-numeric:tabular-nums; }
+  td.name { font-weight:600; min-width:200px; }
+  td.addr span { display:inline-block; background:var(--amber-s); color:var(--amber); border-radius:6px; padding:2px 8px; font-weight:600; min-width:104px; }
+  td.shelf { font-weight:700; white-space:nowrap; }
+  mark { background:#ffe28a; color:inherit; border-radius:3px; }
+  .more { display:block; width:100%; border:0; background:var(--soft); padding:13px; font-weight:600; color:var(--blue); }
+  .empty { text-align:center; padding:56px 20px; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:14px; }
+  .empty strong { display:block; font-size:18px; color:var(--ink); margin-bottom:4px; }
+  .empty .btn { margin-top:16px; }
+  .media { border-top:1px solid var(--line); background:var(--soft); }
+  .media img,.media video { display:block; max-width:100%; max-height:80vh; margin:0 auto; }
+  .media iframe { display:block; width:100%; height:80vh; border:0; }
+  .media audio { width:100%; padding:16px; }
+  .media pre { margin:0; padding:16px; white-space:pre-wrap; overflow-wrap:anywhere; max-height:80vh; overflow:auto; }
+
+  dialog { border:0; border-radius:18px; padding:0; width:min(620px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); color:var(--ink); box-shadow:0 24px 70px rgba(12,24,48,.35); }
+  dialog::backdrop { background:rgba(14,24,44,.6); }
+  .dh { display:flex; align-items:center; justify-content:space-between; padding:18px 20px 0; }
+  .dh h2 { font-size:19px; }
+  .x { border:0; background:none; font-size:24px; line-height:1; width:40px; height:40px; border-radius:10px; color:var(--muted); }
+  .x:hover { background:var(--soft); }
+  .db { padding:12px 20px 20px; display:grid; gap:14px; }
+  .db p { margin:0; }
+  .hint { font-size:13px; color:var(--muted); }
+  .drop { display:grid; justify-items:center; gap:4px; text-align:center; border:2px dashed #a9bfe6; background:var(--blue-s); border-radius:14px; padding:30px 16px; cursor:pointer; }
+  .drop svg { width:34px; height:34px; color:var(--blue); }
+  .drop strong { font-size:17px; }
+  .drop:focus-within { outline:3px solid #8db4ff; }
+  .drop input { position:absolute; opacity:0; width:1px; height:1px; }
+  label.f { display:grid; gap:5px; font-weight:600; font-size:14px; }
+  .in { width:100%; min-height:44px; border:1px solid #c6d0de; border-radius:10px; padding:9px 12px; background:#fff; font-weight:400; }
+  .item { border:1px solid var(--line); border-radius:12px; padding:12px; display:grid; gap:10px; }
+  .item .top { display:flex; gap:8px; align-items:center; }
+  .item .top div { flex:1; min-width:0; overflow-wrap:anywhere; }
+  .item .top strong { display:block; font-size:14px; }
+  .radio { display:flex; flex-wrap:wrap; gap:6px 18px; font-size:14px; }
+  .radio label { display:flex; gap:7px; align-items:center; }
+  summary { cursor:pointer; font-weight:600; color:var(--blue); font-size:14px; padding:4px 0; }
+  details .db { padding:10px 0 0; }
+  .foot { display:flex; justify-content:flex-end; gap:8px; flex-wrap:wrap; position:sticky; bottom:0; background:#fff; padding:12px 0; margin-bottom:-12px; border-top:1px solid var(--line); }
+  .err { background:var(--red-s); color:var(--red); padding:10px 12px; border-radius:10px; font-size:14px; }
+  ol { margin:0; padding-left:22px; display:grid; gap:8px; }
+  .two { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+
+  #toast { position:fixed; left:50%; bottom:22px; transform:translateX(-50%); z-index:60; background:var(--ink); color:#fff; padding:13px 18px; border-radius:12px; font-weight:600; font-size:14px; width:max-content; max-width:calc(100vw - 32px); box-shadow:0 10px 30px rgba(12,24,48,.35); }
+  #toast.ok { background:var(--green); } #toast.bad { background:var(--red); }
+  #dragover { position:fixed; inset:12px; z-index:70; border:3px dashed #fff; border-radius:20px; background:rgba(31,95,214,.92); color:#fff; display:grid; place-items:center; font-size:26px; font-weight:700; pointer-events:none; }
+
+  @media (max-width:720px) {
+    .wrap { padding:0 12px; }
+    h1 { font-size:18px; }
+    .brand { flex:1 0 100%; }
+    header .btn { flex:1; padding:0 10px; }
+    .search input { font-size:16px; }
+    .two { grid-template-columns:1fr; }
+    .tw { overflow:visible; }
+    table,tbody,tr,td { display:block; }
+    thead { display:none; }
+    tr { padding:12px 16px; border-bottom:1px solid var(--line); }
+    td { display:grid; grid-template-columns:minmax(90px,36%) 1fr; gap:10px; padding:4px 0; border:0; max-width:none; }
+    td::before { content:attr(data-l); color:var(--muted); font-size:13px; font-weight:400; overflow-wrap:anywhere; white-space:normal; }
+    td.nil { display:none; }
+    td.code,td.name { font-size:16px; }
+    td.addr span { justify-self:start; }
+  }
+  @media print { header .btn,.find,.status,.bh .btn,.more { display:none !important; } body { background:#fff; } }
+</style>
 </head>
-<body class="bg-slate-100 text-slate-800 min-h-screen">
+<body>
 
-  <!-- Üst Başlık / Header -->
-  <header class="bg-slate-900 text-white sticky top-0 z-40 shadow-md">
-    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap justify-between items-center gap-2">
-      <div>
-        <h1 class="text-base md:text-xl font-bold tracking-tight text-white flex items-center gap-2">
-          <i class="fa-solid fa-boxes-stacked text-blue-400"></i> KANBAN KART VE ADRES TAKİP
-        </h1>
-        <p class="text-[11px] md:text-xs text-slate-400">Montaj | Kol | Talaşlı İmalat | Yarımamul | Pompa Kumanda</p>
-      </div>
-
-      <div class="flex items-center gap-2">
-        <!-- LİSTEYİ YENİLE BUTONU -->
-        <button onclick="syncLiveSheets(true)" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition active:scale-95 cursor-pointer">
-          <i id="syncIcon" class="fa-solid fa-arrows-rotate text-blue-400"></i>
-          <span class="hidden sm:inline">Listeyi Yenile</span>
-        </button>
-
-        <!-- DOĞRUDAN GÖRÜNÜR E-TABLO BAĞLA BUTONU -->
-        <button onclick="requestOpenSheetModal()" class="bg-indigo-600 hover:bg-indigo-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow transition active:scale-95 cursor-pointer">
-          <i class="fa-solid fa-file-circle-plus"></i>
-          <span>E-Tablo Bağla</span>
-        </button>
-
-        <!-- TABLODAN YAPIŞTIR BUTONU -->
-        <button id="excelUploadBtn" onclick="requestOpenPasteModal()" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow transition active:scale-95 cursor-pointer">
-          <i class="fa-solid fa-paste"></i>
-          <span>Excel Yükle</span>
-        </button>
-
-        <!-- YÖNETİCİ GİRİŞİ BUTONU -->
-        <button id="adminToggleBtn" onclick="toggleAdminModal()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition cursor-pointer">
-          <i id="adminLockIcon" class="fa-solid fa-lock text-amber-400"></i>
-          <span id="adminBtnText" class="hidden sm:inline">Yönetici</span>
-        </button>
-
-        <!-- YENİ MALZEME EKLE BUTONU (YÖNETİCİ AÇIKKEN GÖRÜNÜR) -->
-        <button id="addMaterialBtn" onclick="openAddModal()" class="hidden bg-emerald-600 hover:bg-emerald-700 text-white px-3 py-1.5 rounded-lg text-xs font-semibold flex items-center gap-1.5 shadow transition active:scale-95 cursor-pointer">
-          <i class="fa-solid fa-plus"></i>
-          <span class="hidden sm:inline">Malzeme Ekle</span>
-        </button>
-
-        <span class="text-xs bg-slate-800 border border-slate-700 text-slate-300 px-2.5 py-1.5 rounded-lg font-mono">
-          Toplam: <strong id="totalCount" class="text-blue-400 text-sm">0</strong>
-        </span>
-      </div>
+<header>
+  <div class="wrap">
+    <div class="brand">
+      <h1>Kanban Kart ve Adres Takip</h1>
+      <p>Malzeme kodunu yazın, rafını bulun</p>
     </div>
-  </header>
-
-  <main class="max-w-7xl mx-auto p-3 md:p-6 space-y-4">
-
-    <!-- Bilgi Çubuğu -->
-    <div id="statusAlert" class="text-xs bg-blue-50 border border-blue-200 text-blue-800 px-3.5 py-2 rounded-xl flex items-center justify-between shadow-sm">
-      <span id="statusText" class="flex items-center gap-2 font-medium">
-        <i class="fa-solid fa-circle-check text-emerald-600"></i> Veriler senkronize edildi.
-      </span>
-      <span id="lastSyncTime" class="text-[11px] text-slate-400 font-mono"></span>
-    </div>
-
-    <!-- BAĞLI E-TABLOLAR VE YÖNETİCİ KONTROL ALANI -->
-    <section id="adminUploadSection" class="hidden bg-white rounded-xl p-4 md:p-5 card-shadow border-2 border-dashed border-indigo-300 space-y-3">
-      <div class="flex items-center justify-between pb-2 border-b border-slate-100">
-        <div>
-          <h2 class="text-xs md:text-sm font-bold text-slate-800 uppercase tracking-wide flex items-center gap-1.5">
-            <i class="fa-solid fa-table-list text-indigo-600"></i> BAĞLI OLAN CANLI GOOGLE E-TABLOLAR
-          </h2>
-          <p class="text-[11px] text-slate-500 mt-0.5">Sisteme bağlı tüm Google E-Tablolar aşağıdadır. Tıklayarak doğrudan düzenleyebilir veya yeni bağladıklarınızı silebilirsiniz.</p>
-        </div>
-        <button onclick="exitAdmin()" class="text-xs bg-rose-100 hover:bg-rose-200 text-rose-800 px-3 py-1 rounded-lg font-bold transition cursor-pointer">Kapat</button>
-      </div>
-
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-3" id="sheetCardsContainer">
-        <!-- Bağlı tablolar buraya gelecek -->
-      </div>
-      <div id="pastedCardsContainer" class="grid grid-cols-1 sm:grid-cols-3 gap-3"></div>
-    </section>
-
-    <!-- ARAMA MOTORU VE BÖLÜM BUTONLARI -->
-    <section class="bg-white rounded-xl p-4 md:p-5 card-shadow border border-slate-200 space-y-3">
-      <div class="relative">
-        <span class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 text-base">
-          <i class="fa-solid fa-magnifying-glass"></i>
-        </span>
-        <input 
-          type="text" 
-          id="searchInput" 
-          autofocus
-          oninput="renderUI()" 
-          placeholder="Malzeme kodu yazın (örn: 11120154, 21036106) veya ad, raf, kutu tipi arayın..." 
-          class="w-full pl-10 pr-4 py-3 bg-slate-50 border border-slate-300 rounded-xl text-slate-900 placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:bg-white text-base font-semibold transition"
-        >
-      </div>
-
-      <!-- Kategori Butonları (5 Bölüm Hazır) -->
-      <div class="flex flex-wrap gap-2 text-xs font-medium" id="filterPillsContainer"></div>
-    </section>
-
-    <!-- TABLO ALANI -->
-    <section class="bg-white rounded-xl card-shadow border border-slate-200 overflow-hidden">
-      <div class="px-4 py-2.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-        <span class="text-xs font-bold uppercase tracking-wider text-slate-600 flex items-center gap-1.5">
-          <i class="fa-solid fa-list-check text-blue-600"></i> Bulunan Parçalar ve Konumlar
-        </span>
-        <span id="resultInfo" class="text-xs text-slate-500 font-mono">0 kayıt</span>
-      </div>
-
-      <div class="overflow-x-auto">
-        <table class="w-full text-left text-xs border-collapse">
-          <thead>
-            <tr class="bg-slate-100 text-slate-700 uppercase font-bold border-b border-slate-200 text-[11px]">
-              <th class="py-3 px-3">Bölüm</th>
-              <th class="py-3 px-3">Malzeme Kodu</th>
-              <th class="py-3 px-3">Malzeme Adı</th>
-              <th class="py-3 px-3 text-center">Kanban Adresi</th>
-              <th class="py-3 px-3 text-center text-blue-700 font-extrabold">Raf</th>
-              <th class="py-3 px-3 text-center text-indigo-700 font-extrabold">Kat</th>
-              <th class="py-3 px-3 text-center text-emerald-700 font-extrabold">Sıra</th>
-              <th class="py-3 px-3 text-center text-purple-700">Ambar</th>
-              <th class="py-3 px-3 text-center text-amber-700 font-extrabold">Kutu Tipi</th>
-              <th class="py-3 px-3 text-center text-rose-700 font-extrabold">Kapasite / Miktar</th>
-              <th id="thAction" class="py-3 px-3 text-center hidden text-rose-600 font-bold">İşlem</th>
-            </tr>
-          </thead>
-          <tbody id="resultBody" class="divide-y divide-slate-100 text-slate-700">
-            <tr>
-              <td colspan="11" class="text-center py-10 text-slate-400">Veriler yükleniyor...</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </section>
-
-  </main>
-
-  <!-- YENİ E-TABLO BAĞLAMA MODALI -->
-  <div id="sheetModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-md w-full p-5 space-y-4 border border-slate-100">
-      <div class="flex items-center justify-between border-b pb-2">
-        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
-          <i class="fa-solid fa-file-circle-plus text-indigo-600"></i> Yeni Google E-Tablo Bağla
-        </h3>
-        <button onclick="closeSheetModal()" class="text-slate-400 hover:text-slate-600 text-base cursor-pointer">✖</button>
-      </div>
-
-      <form id="sheetForm" onsubmit="handleSheetAdd(event)" class="space-y-3 text-xs">
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Hangi Bölüm İçin Bağlanacak? *</label>
-          <select id="sDept" required class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50 font-bold text-indigo-900">
-            <option value="Pompa Kumanda">Pompa Kumanda</option>
-            <option value="Yarımamul">Yarımamul</option>
-            <option value="Talaşlı İmalat">Talaşlı İmalat</option>
-            <option value="Montaj">Montaj</option>
-            <option value="Kol">Kol</option>
-          </select>
-        </div>
-
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Google E-Tablo Linki veya ID'si *</label>
-          <input type="text" id="sUrl" required placeholder="https://docs.google.com/spreadsheets/d/.../edit" class="w-full border border-slate-300 rounded-lg p-2.5 font-mono text-xs">
-          <p class="text-[10px] text-slate-400 mt-1">Google Sheets'teki paylaşım linkini doğrudan buraya yapıştırabilirsiniz.</p>
-        </div>
-
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Sayfa/Sekme Adı (Opsiyonel)</label>
-          <input type="text" id="sSheetName" placeholder="örn: Sayfa1 veya Toplu Liste (Boş bırakılırsa ilk sayfa alınır)" class="w-full border border-slate-300 rounded-lg p-2.5">
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2 border-t">
-          <button type="button" onclick="closeSheetModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold cursor-pointer">İptal</button>
-          <button type="submit" class="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold shadow cursor-pointer">Tabloyu Bağla ve Çek</button>
-        </div>
-      </form>
-    </div>
+    <button class="btn dark" data-act="refresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg>Yenile</button>
+    <button class="btn dark" data-act="part" id="partBtn" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Malzeme Ekle</button>
+    <button class="btn main" data-act="upload"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>Dosya Yükle</button>
   </div>
+</header>
 
-  <!-- TABLODAN YAPIŞTIR MODALI -->
-  <div id="pasteModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-2xl w-full p-5 space-y-3 border border-slate-100 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b pb-2">
-        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
-          <i class="fa-solid fa-file-excel text-emerald-600"></i> Excel Yükle / Tablodan Yapıştır
-        </h3>
-        <button onclick="closePasteModal()" class="text-slate-400 hover:text-slate-600 text-base cursor-pointer">✖</button>
-      </div>
+<main class="wrap">
+  <div class="find">
+    <div class="search">
+      <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+      <input id="q" type="search" autocomplete="off" aria-label="Ara" placeholder="Malzeme kodu, ad, raf veya herhangi bir kelime">
+    </div>
+    <nav class="tabs" id="tabs" aria-label="Bölümler"></nav>
+  </div>
+  <div class="status" id="status" role="status">Listeler yükleniyor…</div>
+  <div class="banner" id="localBanner" hidden>
+    <span id="localText"></span>
+    <button class="btn sm" data-act="migrate">Herkese yayınla</button>
+  </div>
+  <div id="list"></div>
+</main>
 
-      <div class="text-xs space-y-3">
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Hangi Bölüm? *</label>
-          <select id="pDept" onchange="previewPaste()" class="w-full border border-slate-300 rounded-lg p-2.5 bg-slate-50 font-bold text-emerald-900">
-            <option value="Talaşlı İmalat">Talaşlı İmalat</option>
-            <option value="Montaj">Montaj</option>
-            <option value="Kol">Kol</option>
-            <option value="Pompa Kumanda">Pompa Kumanda</option>
-            <option value="Yarımamul">Yarımamul</option>
-          </select>
-        </div>
-
-        <div class="p-3 rounded-lg bg-emerald-50 border border-emerald-200">
-          <label class="block font-semibold text-emerald-900 mb-1"><i class="fa-solid fa-file-excel"></i> Excel dosyası seç (.xlsx)</label>
-          <input type="file" id="pFile" accept=".xlsx,.xls,.csv" onchange="handleExcelFile(event)" class="w-full text-xs">
-        </div>
-        <div class="p-3 rounded-lg bg-indigo-50 border border-indigo-200 text-[11px] text-indigo-900 space-y-1">
-          <div class="font-bold"><i class="fa-solid fa-users"></i> Herkes görsün istiyorsan:</div>
-          <div>Excel'i şu adla GitHub'a yükle: <b>talasli.xlsx</b>, <b>montaj.xlsx</b>, <b>kol.xlsx</b>, <b>pompa.xlsx</b>, <b>yarimamul.xlsx</b>. Site o bölümü herkes için o dosyadan okur.</div>
-          <a href="https://github.com/canandgn/proje/upload/main" target="_blank" class="inline-block mt-1 px-3 py-1.5 bg-indigo-600 text-white rounded-lg font-semibold">GitHub'a Excel Yükle →</a>
-          <div class="text-indigo-700">Yukarıdaki "Excel dosyası seç" ise sadece bu cihazda görünür.</div>
-        </div>
-        <div class="text-center text-[10px] text-slate-400 font-bold">— veya —</div>
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Excel / Google E-Tablodan kopyaladığın satırları buraya yapıştır *</label>
-          <textarea id="pText" oninput="previewPaste()" rows="6" placeholder="Başlık satırıyla birlikte seç → Ctrl+C → buraya Ctrl+V&#10;(Malzeme KOD, Malzeme Adı, Kanban / Raf Yeri, Miktar ...)" class="w-full border border-slate-300 rounded-lg p-2.5 font-mono text-[11px]"></textarea>
-          <p class="text-[10px] text-slate-400 mt-1">Kod, Ad, Adres/Raf Yeri, Miktar, Ambar, Kutu Tipi başlıklarını tanır; diğer tüm sütunlar da başlık adıyla sitede gösterilir. Sütun sırası önemli değil.</p>
-        </div>
-
-        <div id="pPreview" class="hidden space-y-2">
-          <div id="pMap" class="flex flex-wrap gap-1.5"></div>
-          <div class="overflow-x-auto border rounded-lg">
-            <table class="w-full text-[11px]"><tbody id="pRows"></tbody></table>
-          </div>
-          <p id="pInfo" class="font-semibold text-slate-700 whitespace-pre-line"></p>
-        </div>
-
-        <label class="flex items-center gap-2 font-semibold text-slate-700">
-          <input type="checkbox" id="pReplace" checked class="w-4 h-4">
-          Bu bölümün eski listesini sil, yerine bunu koy
+<!-- DOSYA YÜKLE -->
+<dialog id="upDlg" aria-labelledby="upT">
+  <div class="dh"><h2 id="upT">Dosya Yükle</h2><button class="x" data-act="close" aria-label="Kapat">×</button></div>
+  <div class="db">
+    <label class="drop">
+      <svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>
+      <strong>Dosyayı buraya bırakın veya seçin</strong>
+      <span class="hint">Excel, CSV, PDF, Word, fotoğraf… Sütun düzeni ve dosya adı fark etmez.</span>
+      <input type="file" id="files" multiple>
+    </label>
+    <div id="queue" style="display:grid;gap:10px"></div>
+    <details id="other">
+      <summary>Tablodan yapıştır veya Google E-Tablo bağla</summary>
+      <div class="db">
+        <label class="f">Kopyaladığınız satırlar
+          <textarea class="in" id="pasteText" rows="4" placeholder="Excel'de satırları kopyalayıp buraya yapıştırın"></textarea>
         </label>
-
-        <div class="flex justify-end gap-2 pt-2 border-t">
-          <button type="button" onclick="closePasteModal()" class="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold cursor-pointer">İptal</button>
-          <button type="button" id="pSave" onclick="savePaste()" class="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold shadow cursor-pointer disabled:opacity-40" disabled>Listeyi Kaydet</button>
-        </div>
+        <button class="btn sm" data-act="addPaste" style="justify-self:start">Yapıştırılanı ekle</button>
+        <label class="f">Google E-Tablo linki
+          <input class="in" id="gsUrl" placeholder="https://docs.google.com/spreadsheets/d/…">
+        </label>
+        <p class="hint">E-Tablonun paylaşımı “Bağlantıya sahip olan herkes” olmalı.</p>
+        <button class="btn sm" data-act="addSheet" style="justify-self:start">E-Tabloyu ekle</button>
       </div>
+    </details>
+    <div class="err" id="upErr" role="alert" hidden></div>
+    <p class="hint">Yüklediğiniz dosyayı linki bilen herkes görebilir ve indirebilir.</p>
+    <div class="foot">
+      <button class="btn" data-act="key">Yükleme anahtarı</button>
+      <button class="btn main" id="pubBtn" data-act="publish" disabled>Herkese yayınla</button>
     </div>
   </div>
+</dialog>
 
-  <!-- ŞİFRE MODALI -->
-  <div id="passwordModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-sm w-full p-5 space-y-4 border border-slate-100">
-      <div class="flex items-center justify-between border-b pb-2">
-        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-2">
-          <i class="fa-solid fa-lock text-amber-500"></i> Yönetici Şifresi
-        </h3>
-        <button onclick="closePasswordModal()" class="text-slate-400 hover:text-slate-600 text-base cursor-pointer">✖</button>
-      </div>
-
-      <form onsubmit="handlePasswordSubmit(event)" class="space-y-3">
-        <div>
-          <label class="block text-xs font-semibold text-slate-600 mb-1">Devam etmek için şifreyi giriniz:</label>
-          <input type="password" id="adminPassInput" placeholder="Şifre..." class="w-full border border-slate-300 rounded-lg p-2.5 text-center text-base tracking-widest font-mono focus:ring-2 focus:ring-indigo-500 focus:outline-none">
-          <p id="passError" class="text-rose-600 text-[11px] mt-1 hidden font-semibold">Hatalı şifre, lütfen tekrar deneyin.</p>
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2">
-          <button type="button" onclick="closePasswordModal()" class="px-3 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg text-xs font-semibold cursor-pointer">İptal</button>
-          <button type="submit" class="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-xs font-semibold shadow cursor-pointer">Doğrula</button>
-        </div>
-      </form>
+<!-- ANAHTAR -->
+<dialog id="keyDlg" aria-labelledby="keyT">
+  <div class="dh"><h2 id="keyT">Bir kereye mahsus kurulum</h2><button class="x" data-act="close" aria-label="Kapat">×</button></div>
+  <form class="db" id="keyForm">
+    <p>Dosyaların herkese açılması için bu cihazın sitenize yazma izni olmalı. Anahtarı bir kez girersiniz, sonra doğrudan yüklersiniz.</p>
+    <ol>
+      <li><a href="https://github.com/settings/personal-access-tokens/new?name=Kanban+yukleme&description=Kanban+sitesine+dosya+yukleme&contents=write" target="_blank" rel="noopener">GitHub’da anahtar sayfasını açın</a> (<span id="kOwner"></span> hesabıyla).</li>
+      <li><b>Repository access</b> bölümünde <b>Only select repositories</b> seçip <b id="kRepo"></b> deposunu işaretleyin.</li>
+      <li><b>Permissions</b> altında <b>Contents: Read and write</b> yazdığını kontrol edin.</li>
+      <li><b>Generate token</b> deyin, çıkan kodu kopyalayıp aşağıya yapıştırın.</li>
+    </ol>
+    <label class="f">Yükleme anahtarı
+      <input class="in" id="keyIn" type="password" autocomplete="off" placeholder="github_pat_…" required>
+    </label>
+    <p class="hint">Anahtar yalnızca bu tarayıcıda saklanır. Ortak kullanılan bir bilgisayara girmeyin, kimseyle paylaşmayın.</p>
+    <div class="err" id="keyErr" role="alert" hidden></div>
+    <div class="foot">
+      <button class="btn del" type="button" id="keyDel" data-act="forget" hidden>Bu cihazdan sil</button>
+      <button class="btn main" id="keySave">Kaydet ve devam et</button>
     </div>
-  </div>
+  </form>
+</dialog>
 
-  <!-- YENİ MALZEME EKLEME MODALI -->
-  <div id="addModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
-    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full p-5 space-y-3 border border-slate-100 max-h-[90vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b pb-2">
-        <h3 class="font-bold text-slate-800 text-sm flex items-center gap-1.5">
-          <i class="fa-solid fa-plus-circle text-emerald-600"></i> Tabloya Yeni Malzeme Ekle
-        </h3>
-        <button onclick="closeAddModal()" class="text-slate-400 hover:text-slate-600 text-lg cursor-pointer">✖</button>
-      </div>
-
-      <form id="addForm" onsubmit="handleManualAdd(event)" class="space-y-3 text-xs">
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Bölüm *</label>
-          <select id="mDept" required class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50 font-medium">
-            <option value="Montaj">Montaj</option>
-            <option value="Kol">Kol</option>
-            <option value="Talaşlı İmalat">Talaşlı İmalat</option>
-            <option value="Yarımamul">Yarımamul</option>
-            <option value="Pompa Kumanda">Pompa Kumanda</option>
-          </select>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Malzeme Kodu *</label>
-            <input type="text" id="mCode" required placeholder="örn: 11120154" class="w-full border border-slate-300 rounded-lg p-2 font-mono font-bold">
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Kutu Kapasitesi / Miktar</label>
-            <input type="text" id="mQty" placeholder="örn: 750" class="w-full border border-slate-300 rounded-lg p-2 font-mono">
-          </div>
-        </div>
-
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Malzeme Adı *</label>
-          <input type="text" id="mName" required placeholder="örn: STD PUL M24 GALVANIZLI..." class="w-full border border-slate-300 rounded-lg p-2 uppercase">
-        </div>
-
-        <div>
-          <label class="block font-semibold text-slate-700 mb-1">Kanban Tam Adresi</label>
-          <input type="text" id="mAddress" oninput="syncParsedFromAddress()" placeholder="örn: MONTAJ R1-K1-S1" class="w-full border border-slate-300 rounded-lg p-2 uppercase font-mono">
-        </div>
-
-        <div class="grid grid-cols-3 gap-2">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Raf</label>
-            <input type="text" id="mRaf" placeholder="R1" class="w-full border border-slate-300 rounded-lg p-1.5 text-center font-bold font-mono">
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Kat</label>
-            <input type="text" id="mKat" placeholder="K1" class="w-full border border-slate-300 rounded-lg p-1.5 text-center font-bold font-mono">
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Sıra</label>
-            <input type="text" id="mSira" placeholder="S1" class="w-full border border-slate-300 rounded-lg p-1.5 text-center font-bold font-mono">
-          </div>
-        </div>
-
-        <div class="grid grid-cols-2 gap-2">
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Kutu Tipi</label>
-            <select id="mKutu" class="w-full border border-slate-300 rounded-lg p-2 bg-slate-50 font-medium">
-              <option value="Plastik Kutu">Plastik Kutu</option>
-              <option value="Kutu">Kutu</option>
-              <option value="Kazan">Kazan</option>
-            </select>
-          </div>
-          <div>
-            <label class="block font-semibold text-slate-700 mb-1">Ambar Adresi</label>
-            <input type="text" id="mAmbar" placeholder="örn: J1-K1-S5" class="w-full border border-slate-300 rounded-lg p-2 font-mono uppercase">
-          </div>
-        </div>
-
-        <div class="flex justify-end gap-2 pt-2 border-t">
-          <button type="button" onclick="closeAddModal()" class="px-4 py-1.5 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-lg font-semibold cursor-pointer">İptal</button>
-          <button type="submit" class="px-4 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold shadow cursor-pointer">Kaydet</button>
-        </div>
-      </form>
+<!-- MALZEME EKLE -->
+<dialog id="partDlg" aria-labelledby="partT">
+  <div class="dh"><h2 id="partT">Malzeme Ekle</h2><button class="x" data-act="close" aria-label="Kapat">×</button></div>
+  <form class="db" id="partForm">
+    <label class="f">Bölüm<input class="in" name="tab" list="tabNames" required></label>
+    <div class="two">
+      <label class="f">Malzeme kodu<input class="in" name="code" required></label>
+      <label class="f">Kapasite / miktar<input class="in" name="qty"></label>
     </div>
-  </div>
+    <label class="f">Malzeme adı<input class="in" name="name" required></label>
+    <label class="f">Kanban adresi<input class="in" name="addr" placeholder="R1-K1-S1"></label>
+    <div class="two">
+      <label class="f">Ambar<input class="in" name="ambar"></label>
+      <label class="f">Kutu tipi<input class="in" name="kutu" list="kutuNames"></label>
+    </div>
+    <div class="err" id="partErr" role="alert" hidden></div>
+    <div class="foot"><button class="btn main" id="partSave">Herkese yayınla</button></div>
+  </form>
+</dialog>
 
-  <script>
-    const ADMIN_PASS = "1453";
-    let isAdminOpen = false;
-    let pendingAction = null;
+<datalist id="tabNames"></datalist>
+<datalist id="kutuNames"><option>Plastik Kutu</option><option>Kutu</option><option>Kazan</option></datalist>
+<div id="toast" role="status" hidden></div>
+<div id="dragover" hidden>Dosyayı bırakın</div>
 
-    const SECTIONS = [
-      { id: "montaj", name: "Montaj" },
-      { id: "kol", name: "Kol" },
-      { id: "talasli", name: "Talaşlı İmalat" },
-      { id: "pompa", name: "Pompa Kumanda" },
-      { id: "yarimamul", name: "Yarımamul" }
-    ];
+<script>
+"use strict";
+// ===== AYARLAR =====
+// Hesap ve depo adı sitenin adresinden okunur; link değişirse burada bir şey değiştirmek gerekmez
+const ON_PAGES = location.hostname.endsWith(".github.io");
+const OWNER = ON_PAGES ? location.hostname.split(".")[0] : "canandgn";
+const REPO = ON_PAGES ? location.pathname.split("/")[1] || location.hostname : "proje";
+const API = `https://api.github.com/repos/${OWNER}/${REPO}`;
+const BRANCH = "main";
+const DIR = "yuklenen";               // yüklenen dosyaların klasörü
+const DATA = DIR + "/veri.json";      // yüklenenlerin listesi
+const MAX_MB = 40;
+const DEPTS = ["Montaj", "Kol", "Talaşlı İmalat", "Pompa Kumanda", "Yarımamul"];
+// Yükleme yapılmamış bölümler bu kaynaklardan okunur
+const BASE = [
+  { tab: "Montaj", file: "montaj.xlsx", sheet: "11NAiDDg3HoUUzztYeZ5B4XcQA4kIkw3ynzCifoMp_Yc", name: "Toplu Liste" },
+  { tab: "Kol", file: "kol.xlsx", sheet: "1NIDTg038eeXpaWAOPvTLPkPilUia1uiP6delLNVS1zg", name: "Toplu Liste" },
+  { tab: "Talaşlı İmalat", file: "talasli.xlsx", sheet: "1N87Wa0fKetxCL7QB4-l6NgFY4kUcGWXvNCF1QCEA4ME", name: "Güncel Liste" },
+  { tab: "Pompa Kumanda", file: "pompa.xlsx" },
+  { tab: "Yarımamul", file: "yarimamul.xlsx" }
+];
+const KEY = "kanban_upload_key", CACHE = "kanban_cache_v6";
 
-    const DEFAULT_CONFIGS = [
-      { id: "11NAiDDg3HoUUzztYeZ5B4XcQA4kIkw3ynzCifoMp_Yc", sheet: "Toplu Liste", dept: "Montaj" },
-      { id: "1NIDTg038eeXpaWAOPvTLPkPilUia1uiP6delLNVS1zg", sheet: "Toplu Liste", dept: "Kol" },
-      { id: "1N87Wa0fKetxCL7QB4-l6NgFY4kUcGWXvNCF1QCEA4ME", sheet: "Güncel Liste", dept: "Talaşlı İmalat" }
-    ];
+// ===== YARDIMCILAR =====
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const TR = { "ı": "i", "İ": "i", "I": "i", "ş": "s", "Ş": "s", "ğ": "g", "Ğ": "g", "ü": "u", "Ü": "u", "ö": "o", "Ö": "o", "ç": "c", "Ç": "c" };
+// Harf sayısını değiştirmez; arama vurgusu buna dayanır
+const fold = s => String(s ?? "").replace(/[ıİIşŞğĞüÜöÖçÇ]/g, c => TR[c]).toLowerCase();
+const norm = s => fold(s).replace(/\s+/g, " ").trim();
+const store = {
+  get(k) { try { return localStorage.getItem(k); } catch { return null; } },
+  set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
+  del(k) { try { localStorage.removeItem(k); } catch {} }
+};
+const token = () => store.get(KEY) || "";
+const extOf = n => (/\.([a-z0-9]{1,8})$/i.exec(n) || ["", ""])[1].toLowerCase();
+const sizeText = b => b > 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
+const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+function kindOf(name) {
+  const e = extOf(name);
+  if (["xlsx", "xls", "xlsm", "xlsb", "csv", "tsv", "ods"].includes(e)) return "table";
+  if (e === "pdf") return "pdf";
+  if (["png", "jpg", "jpeg", "gif", "webp", "bmp", "avif", "svg"].includes(e)) return "image";
+  if (["mp4", "webm", "mov"].includes(e)) return "video";
+  if (["mp3", "wav", "m4a", "ogg"].includes(e)) return "audio";
+  if (["txt", "md", "log"].includes(e)) return "text";
+  if (["doc", "docx", "ppt", "pptx"].includes(e)) return "office";
+  return "other";
+}
+let toastTimer;
+function toast(msg, cls = "", ms = 6000) {
+  const t = $("toast"); t.textContent = msg; t.className = cls; t.hidden = false;
+  clearTimeout(toastTimer); if (ms) toastTimer = setTimeout(() => t.hidden = true, ms);
+}
+function showErr(id, msg) { $(id).textContent = msg || ""; $(id).hidden = !msg; }
 
-    // GitHub'daki Excel dosyaları: bu dosya varsa o bölüm herkes için buradan okunur
-    // (Güncellemek için GitHub'a aynı adla yeni Excel'i yüklemek yeterli)
-    const FILE_SOURCES = [
-      { file: "talasli.xlsx", dept: "Talaşlı İmalat" },
-      { file: "montaj.xlsx", dept: "Montaj" },
-      { file: "kol.xlsx", dept: "Kol" },
-      { file: "pompa.xlsx", dept: "Pompa Kumanda" },
-      { file: "yarimamul.xlsx", dept: "Yarımamul" }
-    ];
+// ===== TABLO OKUMA =====
+function detectColumns(header) {
+  const h = header.map(norm), find = t => h.findIndex(t), m = {};
+  m.code = find(x => /\bkod/.test(x) && !/\bad/.test(x));
+  m.name = find(x => /\badi\b|\bad\b|tanim|aciklama/.test(x));
+  m.addr = find(x => (/adres/.test(x) && !/ambar/.test(x)) || /raf yeri/.test(x));
+  if (m.addr < 0) m.addr = find(x => /kanban/.test(x) && !/miktar|kod/.test(x));
+  m.qty = find(x => /kapasite/.test(x));
+  if (m.qty < 0) m.qty = find(x => /miktar|adet/.test(x));
+  m.ambar = find(x => /ambar/.test(x));
+  m.kutu = find(x => /kutu tip|^kutu$/.test(x));
+  return m;
+}
+function shelf(a) {
+  const s = String(a || "").trim();
+  const r = s.match(/\bR\s*([0-9]+[A-Z]?)\b/i) || s.match(/R([0-9]+)/i);
+  const k = s.match(/\bK\s*([0-9]+(?:[\s,/K]+[0-9]+)*)/i);
+  const i = s.match(/\bS\s*([0-9]+(?:[\s,/-]+[0-9]+)*)/i);
+  return [r ? "R" + r[1].toUpperCase() : "", k ? "K" + k[1].trim().toUpperCase() : "", i ? "S" + i[1].toUpperCase() : ""];
+}
+const cell = v => { const s = String(v ?? "").trim(); return s === "-" || /^#(REF!|N\/A|VALUE!|DIV\/0!|NAME\?|NULL!|NUM!)$/.test(s) ? "" : /^\d+\.0$/.test(s) ? s.slice(0, -2) : s; };
 
-    let sheetsList = [];
-    let store = [];
-    let currentFilter = "Tümü";
-
-    const STORAGE_ITEMS_KEY = "kanban_inventory_store_v5";
-    const STORAGE_SHEETS_KEY = "kanban_custom_sheets_v5";
-
-    window.addEventListener("DOMContentLoaded", () => {
-      loadSheetsConfig();
-      renderSheetCards();
-      renderPastedCards();
-
-      try {
-        const local = localStorage.getItem(STORAGE_ITEMS_KEY);
-        if (local && JSON.parse(local).length > 0) {
-          store = JSON.parse(local);
-        }
-      } catch(e){}
-
-      renderFilterPills();
-      renderUI();
-      syncLiveSheets(false);
+// Herhangi bir tabloyu kendi sütunlarıyla gösterilecek hale getirir
+function toTable(grid) {
+  grid = grid.map(r => Array.from(r, cell)).filter(r => r.some(Boolean));
+  if (!grid.length) return null;
+  const filled = r => r.filter(Boolean);
+  let hi = grid.slice(0, 15).findIndex(r => { const m = detectColumns(r); return m.code >= 0 && (m.name >= 0 || m.addr >= 0); });
+  if (hi < 0) {
+    const max = Math.max(...grid.slice(0, 15).map(r => filled(r).length));
+    hi = grid.slice(0, 15).findIndex(r => {
+      const f = filled(r), nums = f.filter(v => /^[\d.,%\s:/-]+$/.test(v)).length;
+      return f.length >= 2 && f.length >= max * .7 && nums <= f.length * .3;
     });
+  }
+  const notes = grid.slice(0, Math.max(hi, 0)).map(r => filled(r).join("  ")).filter(t => /\p{L}/u.test(t));
+  const head = hi >= 0 ? grid[hi] : [];
+  let body = grid.slice(hi + 1);
+  const width = grid.reduce((w, r) => Math.max(w, r.length), 0);
+  const keep = [];
+  for (let c = 0; c < width; c++) if (head[c] || body.some(r => r[c])) keep.push(c);
+  let cols = keep.map((c, i) => ({ n: head[c] || (hi < 0 ? `Sütun ${i + 1}` : ""), role: "" }));
+  body = body.map(r => keep.map(c => r[c] || ""));
+  if (hi >= 0) {
+    const m = detectColumns(cols.map(c => c.n));
+    // Raf adresi hangi sütunda, içeriğe bakarak doğrula
+    const score = i => i < 0 ? 0 : body.filter(r => /R\s*\d+\s*[-\s]*K\s*\d/i.test(r[i])).length;
+    let best = -1; cols.forEach((_, i) => { if (score(i) > score(best)) best = i; });
+    if (best >= 0 && score(m.addr) < score(best) * .5) m.addr = best;
+    ["code", "name", "addr"].forEach(k => { if (m[k] >= 0) cols[m[k]].role = k; });
+    const names = cols.map(c => norm(c.n));
+    if (m.addr >= 0 && score(m.addr) && !names.includes("raf") && !names.includes("kat")) {
+      cols.splice(m.addr + 1, 0, ...["Raf", "Kat", "Sıra"].map(n => ({ n, role: "shelf" })));
+      body.forEach(r => r.splice(m.addr + 1, 0, ...shelf(r[m.addr])));
+    }
+  }
+  return { cols, rows: body, notes: notes.join("\n") };
+}
 
-    function loadSheetsConfig() {
+function readBook(bytes, name) {
+  if (typeof XLSX === "undefined") throw new Error("Excel okuyucu yüklenemedi. İnternet bağlantınızı kontrol edip sayfayı yenileyin.");
+  const opt = { dateNF: "dd.mm.yyyy" };
+  let wb;
+  if (["csv", "tsv"].includes(extOf(name))) {
+    let txt;
+    try { txt = new TextDecoder("utf-8", { fatal: true }).decode(bytes); } catch { txt = new TextDecoder("windows-1254").decode(bytes); }
+    wb = XLSX.read(txt.replace(/^\uFEFF/, ""), { ...opt, type: "string", raw: true });
+  } else wb = XLSX.read(bytes, { ...opt, type: "array" });
+  const out = [];
+  wb.SheetNames.forEach((n, si) => {
+    if (wb.Workbook?.Sheets?.[si]?.Hidden) return;
+    const ws = wb.Sheets[n];
+    let R = -1, C = 0;   // kayıtlı aralık bazen eksik olur, dolu hücrelerden hesapla
+    Object.keys(ws).forEach(k => { if (k[0] === "!") return; const c = XLSX.utils.decode_cell(k); R = Math.max(R, c.r); C = Math.max(C, c.c); });
+    if (R < 0) return;
+    ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: R, c: C } });
+    const grid = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "", blankrows: true, dateNF: opt.dateNF });
+    // Dikey birleştirilmiş hücrelerin değerini alt satırlara da yaz
+    (ws["!merges"] || []).forEach(m => { for (let r = m.s.r + 1; r <= m.e.r && r <= R; r++) if (grid[r] && grid[m.s.r]) grid[r][m.s.c] = grid[m.s.r][m.s.c]; });
+    out.push({ sheet: wb.SheetNames.length > 1 ? n : "", grid });
+  });
+  return out;
+}
+const tablesOf = (bytes, name) => readBook(bytes, name).map(s => ({ sheet: s.sheet, t: toTable(s.grid) })).filter(s => s.t);
+
+async function readGoogle(id, sheet, gid) {
+  const p = sheet ? `&sheet=${encodeURIComponent(sheet)}` : gid ? `&gid=${gid}` : "";
+  const r = await fetch(`https://docs.google.com/spreadsheets/d/${encodeURIComponent(id)}/gviz/tq?tqx=out:json${p}&t=${Date.now()}`);
+  const txt = await r.text();
+  const j = JSON.parse(txt.slice(txt.indexOf("{"), txt.lastIndexOf("}") + 1));
+  if (!j.table) throw new Error("E-Tablo okunamadı");
+  const labels = j.table.cols.map(c => (c.label || "").trim());
+  const rows = (j.table.rows || []).map(x => (x.c || []).map(c => c ? (c.f ?? c.v ?? "") : ""));
+  return labels.some(Boolean) ? [labels, ...rows] : rows;
+}
+
+// Mevcut bölüm listeleri: bilinen sütunları ortak düzene koyar, boş ve tekrar satırları ayıklar
+function baseTable(grid, tab) {
+  const t = toTable(grid); if (!t) return null;
+  const m = detectColumns(t.cols.map(c => c.n));
+  const ci = t.cols.findIndex(c => c.role === "code");
+  if (ci >= 0) {
+    const seen = new Set();
+    t.rows = t.rows.filter(r => {
+      const k = r.join("|");
+      if (!r[ci] || seen.has(k) || /^(stok kodu|kod|malzeme kodu?)$/.test(norm(r[ci]))) return false;
+      seen.add(k); return true;
+    });
+    t.rows.forEach(r => { const d = r[ci].replace(/[.\s,\u00a0]/g, ""); if (/^\d{5,12}(-\d{1,3})?$/.test(d)) r[ci] = d; });
+  }
+  // Baştaki "Sıra" sütunu satır numarasıdır, raf sırasıyla karışmasın
+  t.cols.forEach(c => { if (c.role !== "shelf" && norm(c.n) === "sira") c.n = "No"; });
+  // Başlığı boş bırakılmış kutu tipi sütununu içeriğinden tanı
+  const kc = t.cols.findIndex((c, i) => !c.n && t.rows.some(r => /kazan|kutu/.test(norm(r[i]))));
+  if (m.kutu < 0 && kc >= 0) t.cols[kc].n = "Kutu Tipi";
+  else if (m.kutu < 0) {
+    t.cols.push({ n: "Kutu Tipi", role: "" });
+    const v = ["Montaj", "Kol"].includes(tab) ? "Kutu" : "Plastik Kutu";
+    t.rows.forEach(r => r.push(v));
+  }
+  const si = t.cols.findIndex(c => c.role === "shelf");
+  if (tab === "Talaşlı İmalat" && si >= 0) {
+    const n = s => { const x = /\d+/.exec(s); return x ? +x[0] : 1e9; };
+    t.rows.sort((a, b) => n(a[si]) - n(b[si]) || n(a[si + 1]) - n(b[si + 1]) || n(a[si + 2]) - n(b[si + 2]));
+  }
+  const used = t.cols.map((c, i) => c.n && t.rows.some(r => r[i]));
+  t.rows = t.rows.map(r => r.filter((_, i) => used[i])); t.cols = t.cols.filter((_, i) => used[i]);
+  return t.rows.length ? t : null;
+}
+
+// ===== GITHUB =====
+async function gh(path, opt = {}) {
+  const r = await fetch(API + path, {
+    cache: "no-store", method: opt.method || "GET",
+    headers: { Authorization: "Bearer " + (opt.token || token()), Accept: opt.raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" },
+    body: opt.body ? JSON.stringify(opt.body) : undefined
+  });
+  if (!r.ok) {
+    const e = new Error(r.status === 401 ? "Yükleme anahtarı geçersiz veya süresi dolmuş. Yeni bir anahtar girin."
+      : r.status === 403 || (r.status === 404 && opt.method) ? "Anahtarın site deposuna yazma izni yok (Contents: Read and write)."
+      : `GitHub hatası (${r.status}). Biraz sonra tekrar deneyin.`);
+    e.status = r.status; throw e;
+  }
+  return opt.raw ? r : r.json();
+}
+const clean = d => ({ version: d?.version || "", items: Array.isArray(d?.items) ? d.items : [], parts: Array.isArray(d?.parts) ? d.parts : [] });
+const base64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(",")[1] || ""); f.onerror = () => no(new Error("Dosya okunamadı.")); f.readAsDataURL(blob); });
+
+// Dosyalar ve liste tek seferde kaydedilir; yarım kalan yükleme sitede görünmez
+async function commit(message, uploads, change) {
+  const blobs = [];
+  for (const [i, u] of uploads.entries()) {
+    toast(uploads.length > 1 ? `Yükleniyor: ${i + 1} / ${uploads.length}` : "Yükleniyor…", "", 0);
+    const b = await gh("/git/blobs", { method: "POST", body: { content: await base64(u.file), encoding: "base64" } });
+    blobs.push({ path: u.path, mode: "100644", type: "blob", sha: b.sha });
+  }
+  for (let attempt = 1; ; attempt++) {
+    const head = (await gh(`/git/ref/heads/${BRANCH}`)).object.sha;
+    const treeSha = (await gh(`/git/commits/${head}`)).tree.sha;
+    const paths = new Set((await gh(`/git/trees/${treeSha}?recursive=1`)).tree.map(x => x.path));
+    const cur = clean(paths.has(DATA) ? await (await gh(`/contents/${DATA}?ref=${head}`, { raw: true })).json() : null);
+    const before = cur.items.map(i => i.path).filter(Boolean);
+    change(cur);
+    cur.version = newId();
+    const after = new Set(cur.items.map(i => i.path));
+    const tree = [...blobs, { path: DATA, mode: "100644", type: "blob", content: JSON.stringify(cur, null, 1) },
+      ...before.filter(p => !after.has(p) && paths.has(p) && p.startsWith(DIR + "/")).map(path => ({ path, mode: "100644", type: "blob", sha: null }))];
+    const t = await gh("/git/trees", { method: "POST", body: { base_tree: treeSha, tree } });
+    const c = await gh("/git/commits", { method: "POST", body: { message, tree: t.sha, parents: [head] } });
+    try {
+      await gh(`/git/refs/heads/${BRANCH}`, { method: "PATCH", body: { sha: c.sha } });
+      return cur;
+    } catch (e) { if (attempt >= 4 || ![409, 422].includes(e.status)) throw e; }  // aynı anda başka yükleme oldu, tekrar dene
+  }
+}
+let watching = 0, lastCommit = 0;
+async function waitLive(version) {
+  const me = ++watching; lastCommit = Date.now();
+  toast("Kaydedildi. Herkese açılması bekleniyor (genelde 1–2 dakika)…", "", 0);
+  for (let i = 0; i < 60; i++) {
+    await new Promise(r => setTimeout(r, 5000));
+    if (me !== watching) return;
+    try { const r = await fetch(`${DATA}?t=${Date.now()}`, { cache: "no-store" }); if (r.ok && (await r.json()).version === version) return toast("Yayında. Artık herkes görüyor.", "ok"); } catch {}
+  }
+  toast("Kaydedildi, ama yayına çıkması uzun sürüyor. Birkaç dakika sonra sayfayı yenileyin.", "", 12000);
+}
+
+// ===== VERİ =====
+let data = clean(null), tab = "Tümü";
+const loaded = new Map();   // kaynak kimliği → { blocks } veya { error }
+const memory = new Map();   // bu oturumda yüklenen dosyalar
+const urls = new Map();
+const view = new Map();     // blok kimliği → sıralama / tamamını göster
+let busy = 0, stale = false;
+
+async function readData() {
+  if (token()) {
+    try { return clean(await (await gh(`/contents/${DATA}?ref=${BRANCH}`, { raw: true })).json()); }
+    catch (e) { if (e.status === 404) return clean(null); }
+  }
+  const r = await fetch(`${DATA}?t=${Date.now()}`, { cache: "no-store" });
+  if (r.status === 404) return clean(null);
+  if (!r.ok) throw new Error("liste okunamadı");
+  return clean(await r.json());
+}
+async function fileBlob(it) {
+  if (memory.has(it.id)) return memory.get(it.id);
+  let r;
+  if (token()) try { r = await gh(`/contents/${it.path}?ref=${BRANCH}`, { raw: true }); } catch {}
+  if (!r) r = await fetch(it.path);
+  if (!r.ok) throw new Error("Dosya henüz yayına çıkmadı, birazdan yenileyin.");
+  return r.blob();
+}
+const fileUrl = it => {
+  if (!memory.has(it.id)) return it.path;
+  if (!urls.has(it.id)) urls.set(it.id, URL.createObjectURL(memory.get(it.id)));
+  return urls.get(it.id);
+};
+const replaced = t => data.items.some(i => i.tab === t && !i.add && ["table", "google"].includes(i.kind));
+
+async function loadBase(b) {
+  const id = "base:" + b.tab;
+  let t = null, ok = false;
+  try {
+    const r = await fetch(`${b.file}?t=${Date.now()}`);
+    if (r.ok) {
+      const found = readBook(new Uint8Array(await r.arrayBuffer()), b.file).map(s => baseTable(s.grid, b.tab)).filter(Boolean);
+      if (found.length) { t = found; ok = true; }
+    } else if (r.status === 404 && !b.sheet) ok = true;
+  } catch {}
+  if (!t && b.sheet) try { const x = baseTable(await readGoogle(b.sheet, b.name), b.tab); t = x ? [x] : null; ok = true; } catch {}
+  if (!ok) { if (!loaded.has(id) && cache[id]) loaded.set(id, prep(cache[id], id, b.tab)); stale = true; return; }
+  if (t) cache[id] = t; else delete cache[id];
+  loaded.set(id, prep(t || [], id, b.tab));
+}
+let cache = {}; try { cache = JSON.parse(store.get(CACHE)) || {}; } catch {}
+const index = rows => rows.map(r => ({ c: r, s: fold(r.join(" \n ")) }));
+const prep = (tables, id, tabName) => ({ blocks: tables.map((t, i) => ({ id: id + "#" + i, tab: tabName, title: tabName, sub: "", cols: t.cols, rows: index(t.rows), notes: t.notes })) });
+
+async function loadItem(it) {
+  if (loaded.has(it.id) && !loaded.get(it.id).error && it.kind !== "google") return;
+  try {
+    if (it.kind === "table" || it.kind === "google") {
+      const list = it.kind === "google"
+        ? [{ sheet: "", t: toTable(await readGoogle(it.sheetId, "", it.gid)) }].filter(x => x.t)
+        : tablesOf(new Uint8Array(await (await fileBlob(it)).arrayBuffer()), it.name);
+      loaded.set(it.id, { blocks: list.map((x, i) => ({ id: it.id + "#" + i, tab: it.tab, title: x.sheet || it.tab, sub: it.name, cols: x.t.cols, rows: index(x.t.rows), notes: x.t.notes, item: i ? null : it })) });
+      if (!list.length) loaded.set(it.id, { error: "Bu dosyada gösterilecek satır yok." });
+    } else {
+      const text = it.kind === "text" ? await (await fileBlob(it)).text() : "";
+      loaded.set(it.id, { blocks: [{ id: it.id, tab: it.tab, title: it.name, sub: sizeText(it.size), media: it, text, item: it }] });
+    }
+  } catch (e) { if (!loaded.has(it.id) || loaded.get(it.id).error) loaded.set(it.id, { error: e.message || "Dosya açılamadı." }); }
+}
+
+async function load() {
+  busy++; stale = false; status();
+  try { data = await readData(); } catch { stale = true; }
+  await loadAll();
+  busy--; store.set(CACHE, JSON.stringify(cache)); status(); render();
+}
+const loadAll = () => Promise.all([
+  ...BASE.filter(b => !replaced(b.tab)).map(b => loadBase(b).then(render)),
+  ...data.items.map(i => loadItem(i).then(render))
+]);
+function status() {
+  const now = new Date().toLocaleTimeString("tr-TR", { hour: "2-digit", minute: "2-digit" });
+  $("status").textContent = busy ? "Listeler yükleniyor…" : stale ? "Bazı listelere ulaşılamadı. İnternet bağlantınızı kontrol edip Yenile’ye basın." : `Güncel, son kontrol ${now}`;
+}
+
+function blocks() {
+  const out = [];
+  BASE.forEach(b => { if (!replaced(b.tab)) out.push(...(loaded.get("base:" + b.tab)?.blocks || [])); });
+  data.items.forEach(it => {
+    const l = loaded.get(it.id);
+    if (l?.blocks) out.push(...l.blocks);
+    else if (l?.error) out.push({ id: it.id, tab: it.tab, title: it.name, sub: l.error, item: it, bad: true });
+  });
+  [...new Set(data.parts.map(p => p.tab))].forEach(t => {
+    const ps = data.parts.filter(p => p.tab === t);
+    const rows = index(ps.map(p => [p.code, p.name, p.addr, ...shelf(p.addr), p.ambar, p.kutu, p.qty].map(v => v || "")));
+    rows.forEach((r, i) => r.part = ps[i].id);
+    out.push({ id: "parts:" + t, tab: t, title: t, sub: "Elle eklenen malzemeler", rows,
+      cols: [["Malzeme Kodu", "code"], ["Malzeme Adı", "name"], ["Kanban Adresi", "addr"], ["Raf", "shelf"], ["Kat", "shelf"], ["Sıra", "shelf"], ["Ambar", ""], ["Kutu Tipi", ""], ["Kapasite / Miktar", ""]].map(([n, role]) => ({ n, role })) });
+  });
+  return out;
+}
+
+// ===== GÖRÜNÜM =====
+const terms = () => fold($("q").value).split(/\s+/).filter(Boolean);
+function hl(v, ts) {
+  const s = String(v); if (!ts.length) return esc(s);
+  const f = fold(s); if (f.length !== s.length) return esc(s);
+  const on = new Uint8Array(s.length);
+  ts.forEach(t => { for (let i = f.indexOf(t); i >= 0; i = f.indexOf(t, i + t.length)) on.fill(1, i, i + t.length); });
+  let out = "";
+  for (let i = 0; i < s.length;) { let j = i; while (j < s.length && on[j] === on[i]) j++; out += on[i] ? `<mark>${esc(s.slice(i, j))}</mark>` : esc(s.slice(i, j)); i = j; }
+  return out;
+}
+function matches(b, ts) {
+  if (!b.rows) { const s = fold(b.title + " " + b.tab + " " + (b.text || "")); return ts.every(t => s.includes(t)) ? 1 : 0; }
+  b.hit = ts.length ? b.rows.filter(r => ts.every(t => r.s.includes(t))) : b.rows;
+  return b.hit.length;
+}
+function render() {
+  const ts = terms(), all = blocks();
+  all.forEach(b => b.n = matches(b, ts));
+  const names = [...new Set([...DEPTS, ...data.items.map(i => i.tab), ...data.parts.map(p => p.tab)])];
+  if (tab !== "Tümü" && !names.includes(tab)) tab = "Tümü";
+  const count = t => all.filter(b => t === "Tümü" || b.tab === t).reduce((s, b) => s + b.n, 0);
+  const keepX = $("tabs").scrollLeft;
+  $("tabs").innerHTML = ["Tümü", ...names].map(t => `<button class="tab ${t === tab ? "on" : ""}" ${t === tab ? 'aria-current="true"' : ""} data-act="tab" data-v="${esc(t)}">${esc(t)}<b>${count(t).toLocaleString("tr-TR")}</b></button>`).join("");
+  $("tabs").scrollLeft = keepX;
+  $("tabNames").innerHTML = names.map(n => `<option>${esc(n)}</option>`).join("");
+  $("partBtn").hidden = !token();
+
+  const shown = all.filter(b => (tab === "Tümü" || b.tab === tab) && (b.n || (b.rows && !ts.length && b.item)));
+  // Açık PDF/video yeniden yüklenmesin diye değişmeyen bloklara dokunma
+  const old = new Map([...$("list").children].map(e => [e.dataset.id, e]));
+  const next = shown.map(b => {
+    const html = blockHtml(b, ts), prev = old.get(b.id);
+    if (prev && prev._html === html) return prev;
+    const el = document.createElement("section"); el.className = "block"; el.dataset.id = b.id; el.innerHTML = html; el._html = html; return el;
+  });
+  if (!next.length) {
+    const el = document.createElement("div"); el.className = "empty";
+    el.innerHTML = busy && !ts.length ? "<strong>Yükleniyor…</strong>"
+      : ts.length ? `<strong>Sonuç bulunamadı</strong>${tab !== "Tümü" && count("Tümü") ? `Diğer bölümlerde ${count("Tümü")} sonuç var.<br><button class="btn" data-act="tab" data-v="Tümü">Tümünde göster</button>` : "Yazımı kontrol edin veya daha kısa arayın."}`
+      : `<strong>Bu bölümde henüz liste yok</strong>Excel, PDF, fotoğraf; elinizde ne varsa yükleyin.<br><button class="btn main" data-act="upload">Dosya Yükle</button>`;
+    next.push(el);
+  }
+  const list = $("list");
+  if (next.length !== list.children.length || next.some((e, i) => e !== list.children[i])) list.replaceChildren(...next);
+}
+function blockHtml(b, ts) {
+  const it = b.item;
+  const acts = !it ? "" : [
+    it.kind === "google" ? `<a class="btn sm" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(it.sheetId)}/edit">E-Tabloyu aç</a>`
+      : `<a class="btn sm" href="${esc(fileUrl(it))}" download="${esc(it.name)}">İndir</a>`,
+    token() ? `<button class="btn sm del" data-act="delItem" data-v="${esc(it.id)}">Sil</button>` : ""].join("");
+  const where = b.title !== b.tab ? b.tab : "";
+  const sub = [where, b.sub, b.rows ? `${b.n.toLocaleString("tr-TR")} satır` : ""].filter(Boolean).join(" · ");
+  let h = `<div class="bh"><div><h2>${esc(b.title)}</h2><p>${esc(sub)}</p></div>${acts}</div>`;
+  if (b.media) return h + mediaHtml(b, ts);
+  if (!b.rows) return h;
+  if (b.notes) h += `<div class="note">${esc(b.notes)}</div>`;
+  const v = view.get(b.id) || {}, limit = v.all ? Infinity : tab === "Tümü" && !ts.length ? 50 : 200;
+  let rows = b.hit;
+  if (v.col !== undefined) {
+    const co = new Intl.Collator("tr", { numeric: true });
+    rows = rows.slice().sort((x, y) => { const a = x.c[v.col], c = y.c[v.col]; return !a || !c ? (a ? -1 : c ? 1 : 0) : co.compare(a, c) * v.dir; });
+  }
+  const parts = b.id.startsWith("parts:") && token();
+  h += `<div class="tw"><table><thead><tr>${b.cols.map((c, i) => `<th${v.col === i ? ` aria-sort="${v.dir > 0 ? "ascending" : "descending"}"` : ""}><button data-act="sort" data-id="${esc(b.id)}" data-v="${i}">${esc(c.n)}${v.col === i ? (v.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}${parts ? "<th></th>" : ""}</tr></thead><tbody>`;
+  h += rows.slice(0, limit).map(r => `<tr>${b.cols.map((c, i) => { const x = r.c[i]; return `<td class="${c.role}${x ? "" : " nil"}" data-l="${esc(c.n)}">${x ? (c.role === "addr" ? `<span>${hl(x, ts)}</span>` : hl(x, ts)) : ""}</td>`; }).join("")}${parts ? `<td data-l=""><button class="btn sm del" data-act="delPart" data-v="${esc(r.part)}">Sil</button></td>` : ""}</tr>`).join("");
+  h += "</tbody></table></div>";
+  if (rows.length > limit) h += `<button class="more" data-act="all" data-id="${esc(b.id)}">Tümünü göster (${rows.length.toLocaleString("tr-TR")} satır)</button>`;
+  return h;
+}
+function mediaHtml(b) {
+  const it = b.media, u = esc(fileUrl(it));
+  if (it.kind === "image") return `<div class="media"><img src="${u}" alt="${esc(it.name)}" loading="lazy"></div>`;
+  if (tab === "Tümü" && it.kind !== "audio") return `<button class="more" data-act="tab" data-v="${esc(it.tab)}">Aç</button>`;
+  if (it.kind === "pdf") return `<div class="media"><iframe src="${u}" title="${esc(it.name)}"></iframe></div><a class="more" style="text-align:center;text-decoration:none" href="${u}" target="_blank" rel="noopener">Tam ekran aç</a>`;
+  if (it.kind === "video") return `<div class="media"><video src="${u}" controls playsinline></video></div>`;
+  if (it.kind === "audio") return `<div class="media"><audio src="${u}" controls></audio></div>`;
+  if (it.kind === "text") return `<div class="media"><pre>${esc(b.text)}</pre></div>`;
+  if (it.kind === "office") return memory.has(it.id) ? `<div class="note">Önizleme, dosya yayına çıktıktan sonra sayfayı yenileyince görünür.</div>`
+    : `<div class="media"><iframe title="${esc(it.name)}" src="https://view.officeapps.live.com/op/embed.aspx?src=${encodeURIComponent(new URL(it.path, location.href).href)}"></iframe></div>`;
+  return `<div class="note">Bu dosya türü sayfada açılamıyor, İndir düğmesiyle açabilirsiniz.</div>`;
+}
+
+// ===== YÜKLEME =====
+let queue = [], publishing = false, afterKey = null;
+const tabTaken = t => data.items.some(i => i.tab === t && ["table", "google"].includes(i.kind)) || loaded.get("base:" + t)?.blocks.length > 0;
+function guessTab(name, kind) {
+  const n = norm(name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "));
+  if (kind === "table") {
+    const hit = [["Talaşlı İmalat", /\btalasli/], ["Yarımamul", /\byari ?mamul/], ["Pompa Kumanda", /\bpompa/], ["Montaj", /\bmontaj/], ["Kol", /\bkol\b/]].filter(x => x[1].test(n));
+    if (hit.length === 1) return hit[0][0];
+    if (/^kol montaj/.test(n)) return "Kol";
+  }
+  return tab !== "Tümü" && kind !== "table" ? tab : name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim().slice(0, 60) || "Dosyalar";
+}
+async function addFiles(files) {
+  showErr("upErr", "");
+  const bad = [];
+  for (const f of files) {
+    if (f.size > MAX_MB * 1048576) { bad.push(`${f.name}: en fazla ${MAX_MB} MB yüklenebilir.`); continue; }
+    if (!f.size) { bad.push(`${f.name}: dosya boş.`); continue; }
+    const q = { id: newId(), file: f, name: f.name, kind: kindOf(f.name), info: sizeText(f.size), add: false };
+    if (q.kind === "table") {
       try {
-        const custom = localStorage.getItem(STORAGE_SHEETS_KEY);
-        if (custom) {
-          sheetsList = JSON.parse(custom);
-        } else {
-          sheetsList = [...DEFAULT_CONFIGS];
-        }
-      } catch(e) {
-        sheetsList = [...DEFAULT_CONFIGS];
-      }
+        const t = tablesOf(new Uint8Array(await f.arrayBuffer()), f.name);
+        const n = t.reduce((s, x) => s + x.t.rows.length, 0);
+        if (!n) { bad.push(`${f.name}: içinde satır bulunamadı.`); continue; }
+        q.info = (t.length > 1 ? `${t.length} sayfa, ` : "") + `${n.toLocaleString("tr-TR")} satır bulundu`;
+      } catch (e) { bad.push(`${f.name}: açılamadı. Dosya şifreli veya bozuk olabilir.`); continue; }
     }
-
-    function saveSheetsConfig() {
-      localStorage.setItem(STORAGE_SHEETS_KEY, JSON.stringify(sheetsList));
-      renderSheetCards();
-    }
-
-    function renderSheetCards() {
-      const container = document.getElementById("sheetCardsContainer");
-      if (!container) return;
-
-      container.innerHTML = sheetsList.map((cfg, idx) => {
-        let badgeColor = "bg-blue-50 border-blue-200 text-blue-900";
-        if (cfg.dept === "Kol") badgeColor = "bg-purple-50 border-purple-200 text-purple-900";
-        if (cfg.dept === "Talaşlı İmalat") badgeColor = "bg-amber-50 border-amber-200 text-amber-900";
-        if (cfg.dept === "Pompa Kumanda") badgeColor = "bg-cyan-50 border-cyan-200 text-cyan-900";
-        if (cfg.dept === "Yarımamul") badgeColor = "bg-emerald-50 border-emerald-200 text-emerald-900";
-
-        return `
-          <div class="p-3 ${badgeColor} rounded-lg border flex items-center justify-between shadow-sm">
-            <div>
-              <div class="text-xs font-bold flex items-center gap-1.5">
-                <i class="fa-solid fa-table-cells text-sm"></i> [${cfg.dept}] Tablosu
-              </div>
-              <a href="https://docs.google.com/spreadsheets/d/${cfg.id}/edit" target="_blank" class="text-[10px] text-blue-600 hover:underline mt-0.5 inline-block font-semibold">
-                Google E-Tabloda Aç &rarr;
-              </a>
-            </div>
-            ${idx >= DEFAULT_CONFIGS.length ? `
-              <button onclick="removeCustomSheet(${idx})" class="text-rose-500 hover:text-rose-700 text-xs p-1" title="Bağlantıyı Kaldır">
-                <i class="fa-solid fa-trash-can"></i>
-              </button>
-            ` : ''}
-          </div>
-        `;
-      }).join("");
-    }
-
-    // E-TABLO BAĞLA BUTONU TIKLANDIĞINDA
-    function requestOpenSheetModal() {
-      if (isAdminOpen) {
-        openSheetModal();
-      } else {
-        pendingAction = "openSheetModal";
-        openPasswordModal();
-      }
-    }
-
-    function openSheetModal() {
-      document.getElementById("sheetForm").reset();
-      document.getElementById("sheetModal").classList.remove("hidden");
-    }
-
-    function closeSheetModal() {
-      document.getElementById("sheetModal").classList.add("hidden");
-    }
-
-    function handleSheetAdd(e) {
-      e.preventDefault();
-      const dept = document.getElementById("sDept").value;
-      const urlOrId = document.getElementById("sUrl").value.trim();
-      const sheetName = document.getElementById("sSheetName").value.trim();
-
-      let sheetId = urlOrId;
-      const m = urlOrId.match(/\/d\/([a-zA-Z0-9-_]+)/);
-      if (m) sheetId = m[1];
-
-      if (!sheetId || sheetId.length < 15) {
-        alert("Geçersiz link. Lütfen tam Google E-Tablo bağlantısını yapıştırınız.");
-        return;
-      }
-
-      sheetsList.push({
-        id: sheetId,
-        sheet: sheetName || "",
-        dept: dept
-      });
-
-      saveSheetsConfig();
-      closeSheetModal();
-      alert(`✅ [${dept}] için yeni Google E-Tablo bağlandı! Veriler çekiliyor...`);
-      syncLiveSheets(true);
-    }
-
-    function removeCustomSheet(idx) {
-      if (confirm("Bu tablonun canlı bağlantısını kaldırmak istediğinize emin misiniz?")) {
-        sheetsList.splice(idx, 1);
-        saveSheetsConfig();
-        syncLiveSheets(true);
-      }
-    }
-
-    // ===== ORTAK TABLO OKUYUCU (başlıkları adından tanır) =====
-    const PASTED_KEY = "kanban_pasted_lists_v1";
-    let pastedLists = {};
-    try { pastedLists = JSON.parse(localStorage.getItem(PASTED_KEY) || "{}") || {}; } catch(e) { pastedLists = {}; }
-
-    function norm(s) {
-      return String(s || "").toLocaleLowerCase("tr-TR")
-        .replace(/ı/g, "i").replace(/i̇/g, "i").replace(/ş/g, "s").replace(/ğ/g, "g")
-        .replace(/ü/g, "u").replace(/ö/g, "o").replace(/ç/g, "c").replace(/\s+/g, " ").trim();
-    }
-
-    function detectColumns(headerRow) {
-      const h = headerRow.map(norm);
-      const find = (test) => h.findIndex(test);
-      const map = {};
-      map.code = find(x => /\bkod/.test(x) && !/\bad/.test(x));
-      map.name = find(x => /\badi\b|\bad\b|tanim|aciklama/.test(x));
-      map.addr = find(x => (/adres/.test(x) && !/ambar/.test(x)) || /raf yeri|raf adres/.test(x));
-      if (map.addr < 0) map.addr = find(x => /kanban/.test(x) && !/miktar|kod/.test(x));
-      map.qty = find(x => /kapasite/.test(x));
-      if (map.qty < 0) map.qty = find(x => /miktar|adet/.test(x));
-      map.ambar = find(x => /ambar/.test(x));
-      map.kutu = find(x => /kutu tip|^kutu$/.test(x));
-      return map;
-    }
-
-    function cleanCode(v) {
-      let c = String(v || "").trim();
-      if (c.endsWith(".0")) c = c.slice(0, -2);
-      const digits = c.replace(/[.\s,\u00a0]/g, "");
-      if (/^\d{5,12}(-\d{1,3})?$/.test(digits)) return digits;
-      return c;
-    }
-
-    // rows: string[][]  →  { items, map, headerIdx }
-    function parseTableRows(rows, dept) {
-      let headerIdx = -1, map = null;
-      for (let i = 0; i < Math.min(rows.length, 15); i++) {
-        const m = detectColumns(rows[i]);
-        if (m.code >= 0 && (m.name >= 0 || m.addr >= 0)) { headerIdx = i; map = m; break; }
-      }
-      if (!map) {
-        // Başlık bulunamazsa eski sistemdeki sütun sırası kullanılır (B=kod, C=ad, D=miktar, E=adres, F=ambar, G=kutu)
-        const digitCount = (col) => rows.filter(r => /^\d{5,12}/.test(cleanCode(r[col]))).length;
-        map = digitCount(1) >= digitCount(0)
-          ? { code: 1, name: 2, qty: 3, addr: 4, ambar: 5, kutu: 6 }
-          : { code: 0, name: 1, qty: 2, addr: 3, ambar: 4, kutu: 5 };
-      }
-
-      // Adres sütununu içeriğe göre doğrula (R1-K1-S1 gibi değerler en çok hangi sütunda?)
-      {
-        const body = rows.slice(headerIdx + 1);
-        const width = Math.max(0, ...rows.slice(0, 50).map(r => r.length));
-        const score = (idx) => idx < 0 ? 0 : body.filter(r => /R\s*\d+\s*[-\s]*K\s*\d/i.test(String(r[idx] || ""))).length;
-        let best = -1, bestScore = 0;
-        for (let c = 0; c < width; c++) { const s = score(c); if (s > bestScore) { bestScore = s; best = c; } }
-        if (best >= 0 && score(map.addr) < bestScore * 0.5) {
-          if (map.ambar === best) map.ambar = -1;
-          map.addr = best;
-        }
-      }
-
-      // Tanınmayan tüm başlıklar "ek sütun" olarak sitede gösterilir
-      const extraCols = [];
-      if (headerIdx >= 0) {
-        const used = new Set(Object.values(map).filter(i => i >= 0));
-        const counts = {};
-        rows[headerIdx].forEach((hd, idx) => {
-          const name = String(hd || "").trim();
-          if (!name || used.has(idx)) return;
-          counts[name] = (counts[name] || 0) + 1;
-          extraCols.push({ idx, name: counts[name] > 1 ? `${name} (${counts[name]})` : name });
-        });
-      }
-      const get = (r, idx) => (idx >= 0 && r[idx] !== undefined && r[idx] !== null) ? String(r[idx]).trim() : "";
-      const items = [];
-      const seen = new Set();
-      let skipped = 0;
-      for (let i = headerIdx + 1; i < rows.length; i++) {
-        const r = rows[i];
-        const code = cleanCode(get(r, map.code));
-        // Kod hücresi dolu olan her satır alınır (harfli kodlar dahil); boş ve tekrar eden başlık satırları atlanır
-        if (!code || code.length > 40) { if (r.some(v => String(v || "").trim())) skipped++; continue; }
-        if (/^(stok kodu|kod|malzeme kodu|malzeme kod)$/i.test(code)) continue;
-        if (!/\d/.test(code) && !get(r, map.name)) continue; // başlık/ara satır
-        const key = r.map(v => String(v || "").trim()).join("|");
-        if (seen.has(key)) { skipped++; continue; }
-        seen.add(key);
-
-        let qty = get(r, map.qty);
-        if (qty.endsWith(".0")) qty = qty.slice(0, -2);
-        const addr = get(r, map.addr);
-        let kutu = "Kutu";
-        if (dept === "Talaşlı İmalat" || dept === "Pompa Kumanda" || dept === "Yarımamul") {
-          kutu = "Plastik Kutu";
-        } else if (get(r, map.kutu).toUpperCase().includes("KAZAN")) {
-          kutu = "Kazan";
-        }
-        const p = parseShelfAddress(addr);
-        const extra = {};
-        extraCols.forEach(ec => {
-          const v = get(r, ec.idx);
-          if (v) extra[ec.name] = v.endsWith(".0") && /^\d+\.0$/.test(v) ? v.slice(0, -2) : v;
-        });
-        items.push({
-          extra,
-          dept, code,
-          name: get(r, map.name) || "-",
-          address: addr || "-",
-          raf: p.raf, kat: p.kat, sira: p.sira,
-          ambar: get(r, map.ambar) || "-",
-          kutu,
-          qty: qty || "-"
-        });
-      }
-      return { items, map, headerIdx, header: headerIdx >= 0 ? rows[headerIdx] : null, skipped };
-    }
-
-    // Raf → Kat → Sıra sırasına göre diz (R1, R2 ... R10; adresi olmayanlar en sonda)
-    function sortByShelf(items) {
-      const n = (s) => { const m = String(s || "").match(/\d+/); return m ? parseInt(m[0], 10) : Infinity; };
-      return items.slice().sort((a, b) =>
-        (n(a.raf) - n(b.raf)) || (n(a.kat) - n(b.kat)) || (n(a.sira) - n(b.sira)) ||
-        String(a.code).localeCompare(String(b.code))
-      );
-    }
-
-    // ===== YAPIŞTIR MODALI =====
-    let pasteResult = null;
-
-    function requestOpenPasteModal() {
-      if (isAdminOpen) { openPasteModal(); }
-      else { pendingAction = "openPasteModal"; openPasswordModal(); }
-    }
-
-    function openPasteModal() {
-      document.getElementById("pText").value = "";
-      document.getElementById("pFile").value = "";
-      lastRows = null;
-      document.getElementById("pPreview").classList.add("hidden");
-      document.getElementById("pSave").disabled = true;
-      if (currentFilter !== "Tümü") document.getElementById("pDept").value = currentFilter;
-      document.getElementById("pasteModal").classList.remove("hidden");
-      setTimeout(() => document.getElementById("pText").focus(), 100);
-    }
-
-    function closePasteModal() {
-      document.getElementById("pasteModal").classList.add("hidden");
-    }
-
-    function excelToRows(buf) {
-      const wb = XLSX.read(buf, { type: "array" });
-      // Tüm sayfaları oku; malzeme listesi olan her sayfayı ilk listenin başlık düzenine göre birleştir
-      const sheets = [];
-      wb.SheetNames.forEach(n => {
-        const ws = wb.Sheets[n];
-        // Dosyadaki kayıtlı aralık bazen eksik olur: gerçek dolu hücrelere göre yeniden hesapla
-        let maxR = 0, maxC = 0, any = false;
-        Object.keys(ws).forEach(k => {
-          if (k[0] === "!") return;
-          const c = XLSX.utils.decode_cell(k);
-          any = true; if (c.r > maxR) maxR = c.r; if (c.c > maxC) maxC = c.c;
-        });
-        if (any) ws["!ref"] = XLSX.utils.encode_range({ s: { r: 0, c: 0 }, e: { r: maxR, c: maxC } });
-        const rows = XLSX.utils.sheet_to_json(ws, { header: 1, raw: false, defval: "", blankrows: false });
-        const res = parseTableRows(rows, "x");
-        if (res.items.length) sheets.push({ rows, res });
-      });
-      if (!sheets.length) return [];
-      sheets.sort((x, y) => y.res.items.length - x.res.items.length);
-      const main = sheets[0];
-      if (sheets.length === 1 || main.res.headerIdx < 0) return main.rows;
-      const header = main.rows[main.res.headerIdx].map(v => String(v || "").trim());
-      const out = main.rows.slice();
-      sheets.slice(1).forEach(s => {
-        if (s.res.headerIdx < 0) return;
-        const sh = s.rows[s.res.headerIdx].map(v => norm(v));
-        const pos = header.map(hn => sh.indexOf(norm(hn)));
-        if (pos.filter(p => p >= 0).length < 2) return;
-        s.rows.slice(s.res.headerIdx + 1).forEach(r => out.push(pos.map(p => p >= 0 ? r[p] : "")));
-      });
-      return out;
-    }
-
-    async function handleExcelFile(e) {
-      const f = e.target.files && e.target.files[0];
-      if (!f) return;
-      if (typeof XLSX === "undefined") { alert("Excel okuyucu yüklenemedi, internet bağlantısını kontrol edin."); return; }
-      try {
-        const rows = excelToRows(new Uint8Array(await f.arrayBuffer()));
-        document.getElementById("pText").value = "";
-        lastRows = rows;
-        showPreview(rows);
-      } catch (err) { alert("Dosya okunamadı: " + err.message); }
-    }
-
-    function previewPaste() {
-      if (lastRows && !document.getElementById("pText").value.trim()) { showPreview(lastRows); return; }
-      lastRows = null;
-      const txt = document.getElementById("pText").value;
-      const dept = document.getElementById("pDept").value;
-      const box = document.getElementById("pPreview");
-      if (!txt.trim()) { box.classList.add("hidden"); document.getElementById("pSave").disabled = true; return; }
-
-      const rows = txt.replace(/\r/g, "").split("\n").map(l => l.split("\t"));
-      showPreview(rows);
-    }
-
-    let lastRows = null;
-    function showPreview(rows) {
-      const dept = document.getElementById("pDept").value;
-      const box = document.getElementById("pPreview");
-      pasteResult = parseTableRows(rows, dept);
-      const { items, map, header } = pasteResult;
-
-      const labels = { code: "Kod", name: "Ad", addr: "Adres", qty: "Miktar", ambar: "Ambar", kutu: "Kutu" };
-      document.getElementById("pMap").innerHTML = Object.keys(labels).map(k => {
-        const ok = map[k] >= 0;
-        const colName = ok ? (header ? (header[map[k]] || "").trim() : `${map[k] + 1}. sütun`) : "bulunamadı";
-        return `<span class="px-2 py-0.5 rounded border ${ok ? 'bg-emerald-50 border-emerald-200 text-emerald-800' : 'bg-slate-50 border-slate-200 text-slate-400'}"><b>${labels[k]}:</b> ${colName}</span>`;
-      }).join("");
-
-      document.getElementById("pRows").innerHTML = items.slice(0, 5).map(i =>
-        `<tr class="border-b"><td class="p-1.5 font-mono font-bold text-blue-700">${i.code}</td><td class="p-1.5">${i.name}</td><td class="p-1.5 font-mono">${i.address}</td><td class="p-1.5 font-mono">${i.qty}</td></tr>`
-      ).join("") || `<tr><td class="p-2 text-rose-600">Malzeme kodu olan satır bulunamadı. Başlık satırını da kopyaladığından emin ol.</td></tr>`;
-
-      const ex = [];
-      items.forEach(i => Object.keys(i.extra || {}).forEach(k => { if (!ex.includes(k)) ex.push(k); }));
-      document.getElementById("pInfo").innerText = items.length ? `✅ ${items.length} parça bulundu → [${dept}]` + (pasteResult.skipped ? ` (${pasteResult.skipped} satırda malzeme kodu boş, alınmadı)` : "") + (ex.length ? `\nEk sütunlar da gösterilecek: ${ex.join(", ")}` : "") : "";
-      box.classList.remove("hidden");
-      document.getElementById("pSave").disabled = items.length === 0;
-    }
-
-    function savePaste() {
-      if (!pasteResult || !pasteResult.items.length) return;
-      const dept = document.getElementById("pDept").value;
-      const replace = document.getElementById("pReplace").checked;
-      const items = pasteResult.items.map(i => ({ ...i, isPasted: true }));
-
-      if (replace || !pastedLists[dept]) {
-        pastedLists[dept] = items;
-      } else {
-        const byCode = new Map(pastedLists[dept].map(i => [i.code, i]));
-        items.forEach(i => byCode.set(i.code, i));
-        pastedLists[dept] = Array.from(byCode.values());
-      }
-      pastedLists[dept] = sortByShelf(pastedLists[dept]);
-      localStorage.setItem(PASTED_KEY, JSON.stringify(pastedLists));
-      rebuildStore(null);
-      closePasteModal();
-      renderPastedCards();
-      setFilter(dept);
-      alert(`✅ [${dept}] listesi kaydedildi: ${pastedLists[dept].length} parça`);
-    }
-
-    function removePasted(dept) {
-      if (!confirm(`[${dept}] için yapıştırılan liste silinsin mi? (Bölüm tekrar Google E-Tablodan çekilir)`)) return;
-      delete pastedLists[dept];
-      localStorage.setItem(PASTED_KEY, JSON.stringify(pastedLists));
-      renderPastedCards();
-      syncLiveSheets(true);
-    }
-
-    function renderPastedCards() {
-      const c = document.getElementById("pastedCardsContainer");
-      if (!c) return;
-      c.innerHTML = Object.keys(pastedLists).map(d => `
-        <div class="p-3 bg-emerald-50 border border-emerald-200 text-emerald-900 rounded-lg flex items-center justify-between shadow-sm">
-          <div class="text-xs font-bold"><i class="fa-solid fa-paste"></i> [${d}] Yapıştırılan liste – ${pastedLists[d].length} parça</div>
-          <button onclick="removePasted('${d}')" class="text-rose-500 hover:text-rose-700 text-xs p-1" title="Kaldır"><i class="fa-solid fa-trash-can"></i></button>
-        </div>`).join("");
-    }
-
-    // sheetItems: null → mevcut e-tablo verisini koru
-    function rebuildStore(sheetItems) {
-      const manual = store.filter(i => i.isCustom && !i.isPasted);
-      let fromSheets = sheetItems !== null ? sheetItems : store.filter(i => !i.isCustom && !i.isPasted);
-      fromSheets = fromSheets.filter(i => !pastedLists[i.dept]);
-      const pasted = Object.values(pastedLists).flat();
-      store = manual.concat(pasted, fromSheets);
-      localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(store));
-      renderFilterPills();
-      renderUI();
-    }
-
-    // ŞİFRE YÖNETİMİ
-    function toggleAdminModal() {
-      if (isAdminOpen) {
-        exitAdmin();
-      } else {
-        pendingAction = "login";
-        openPasswordModal();
-      }
-    }
-
-    function openPasswordModal() {
-      document.getElementById("passError").classList.add("hidden");
-      document.getElementById("adminPassInput").value = "";
-      document.getElementById("passwordModal").classList.remove("hidden");
-      setTimeout(() => document.getElementById("adminPassInput").focus(), 100);
-    }
-
-    function closePasswordModal() {
-      document.getElementById("passwordModal").classList.add("hidden");
-      pendingAction = null;
-    }
-
-    function handlePasswordSubmit(e) {
-      e.preventDefault();
-      const val = document.getElementById("adminPassInput").value.trim();
-      if (val === ADMIN_PASS) {
-        isAdminOpen = true;
-        closePasswordModal();
-        applyAdminState();
-
-        if (pendingAction === "openSheetModal") {
-          openSheetModal();
-        }
-        if (pendingAction === "openPasteModal") {
-          openPasteModal();
-        }
-        pendingAction = null;
-      } else {
-        document.getElementById("passError").classList.remove("hidden");
-      }
-    }
-
-    function exitAdmin() {
-      isAdminOpen = false;
-      applyAdminState();
-    }
-
-    function applyAdminState() {
-      const uploadSec = document.getElementById("adminUploadSection");
-      const addBtn = document.getElementById("addMaterialBtn");
-      const lockIcon = document.getElementById("adminLockIcon");
-      const btnText = document.getElementById("adminBtnText");
-      const thAction = document.getElementById("thAction");
-
-      if (isAdminOpen) {
-        uploadSec.classList.remove("hidden");
-        addBtn.classList.remove("hidden");
-        document.getElementById("excelUploadBtn").classList.remove("hidden");
-        thAction.classList.remove("hidden");
-        lockIcon.className = "fa-solid fa-lock-open text-emerald-400";
-        btnText.innerText = "Çıkış";
-      } else {
-        uploadSec.classList.add("hidden");
-        addBtn.classList.add("hidden");
-        document.getElementById("excelUploadBtn").classList.add("hidden");
-        closePasteModal();
-        thAction.classList.add("hidden");
-        lockIcon.className = "fa-solid fa-lock text-amber-400";
-        btnText.innerText = "Yönetici";
-      }
-      renderUI();
-    }
-
-    function openAddModal() {
-      document.getElementById("addForm").reset();
-      document.getElementById("addModal").classList.remove("hidden");
-    }
-
-    function closeAddModal() {
-      document.getElementById("addModal").classList.add("hidden");
-    }
-
-    function syncParsedFromAddress() {
-      const full = document.getElementById("mAddress").value.trim();
-      const p = parseShelfAddress(full);
-      if (p.raf !== "-") document.getElementById("mRaf").value = p.raf;
-      if (p.kat !== "-") document.getElementById("mKat").value = p.kat;
-      if (p.sira !== "-") document.getElementById("mSira").value = p.sira;
-    }
-
-    function handleManualAdd(e) {
-      e.preventDefault();
-      const dept = document.getElementById("mDept").value;
-      const code = document.getElementById("mCode").value.trim();
-      const name = document.getElementById("mName").value.trim().toUpperCase();
-      const qty = document.getElementById("mQty").value.trim() || "-";
-      let address = document.getElementById("mAddress").value.trim().toUpperCase();
-      let raf = document.getElementById("mRaf").value.trim().toUpperCase() || "-";
-      let kat = document.getElementById("mKat").value.trim().toUpperCase() || "-";
-      let sira = document.getElementById("mSira").value.trim().toUpperCase() || "-";
-      const kutu = document.getElementById("mKutu").value;
-      const ambar = document.getElementById("mAmbar").value.trim().toUpperCase() || "-";
-
-      if (!address && (raf !== "-" || kat !== "-" || sira !== "-")) {
-        address = `${raf}-${kat}-${sira}`.replace(/--/g, "-");
-      }
-      if (!address) address = "-";
-
-      const newItem = { dept, code, name, address, raf, kat, sira, ambar, kutu, qty, isCustom: true };
-
-      const existingIdx = store.findIndex(i => i.code === code && i.dept === dept);
-      if (existingIdx >= 0) {
-        store[existingIdx] = newItem;
-      } else {
-        store.unshift(newItem);
-      }
-
-      saveAndRefresh();
-      closeAddModal();
-      alert(`✅ [${dept}] ${code} kodlu malzeme başarıyla eklendi!`);
-    }
-
-    function deleteItem(code, dept) {
-      if (confirm(`"${code}" kodlu malzemeyi bu tablodan silmek istediğinize emin misiniz?`)) {
-        store = store.filter(i => !(i.code === code && i.dept === dept));
-        saveAndRefresh();
-      }
-    }
-
-    function saveAndRefresh() {
-      localStorage.setItem(STORAGE_ITEMS_KEY, JSON.stringify(store));
-      renderFilterPills();
-      renderUI();
-    }
-
-    function renderFilterPills() {
-      const container = document.getElementById("filterPillsContainer");
-      const totalCount = store.length;
-      let html = `<button onclick="setFilter('Tümü')" class="filter-btn px-3 py-1.5 rounded-lg ${currentFilter === 'Tümü' ? 'bg-blue-600 text-white font-medium shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">Tümü (${totalCount})</button>`;
-
-      SECTIONS.forEach(sec => {
-        const cnt = store.filter(i => i.dept === sec.name).length;
-        const isActive = currentFilter === sec.name;
-        html += `<button onclick="setFilter('${sec.name}')" class="filter-btn px-3 py-1.5 rounded-lg ${isActive ? 'bg-blue-600 text-white font-medium shadow-sm' : 'bg-slate-100 hover:bg-slate-200 text-slate-700'}">${sec.name} (${cnt})</button>`;
-      });
-
-      container.innerHTML = html;
-    }
-
-    function setFilter(dept) {
-      currentFilter = dept;
-      renderFilterPills();
-      renderUI();
-    }
-
-    function getKutuBadge(kutu) {
-      const k = (kutu || "").toLowerCase();
-      if (k.includes("plastik")) {
-        return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-blue-100 text-blue-800 border border-blue-200">
-                  <i class="fa-solid fa-box text-[9px] mr-1 text-blue-600"></i>Plastik Kutu
-                </span>`;
-      } else if (k.includes("kazan")) {
-        return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-purple-100 text-purple-800 border border-purple-200">
-                  <i class="fa-solid fa-cube text-[9px] mr-1 text-purple-600"></i>Kazan
-                </span>`;
-      } else {
-        return `<span class="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-100 text-amber-800 border border-amber-200">
-                  <i class="fa-solid fa-box-open text-[9px] mr-1 text-amber-600"></i>${kutu || 'Kutu'}
-                </span>`;
-      }
-    }
-
-    function parseShelfAddress(addrStr) {
-      if (!addrStr || addrStr === "-" || addrStr.trim() === "") {
-        return { raf: "-", kat: "-", sira: "-" };
-      }
-      let s = addrStr.trim();
-      let raf = "-", kat = "-", sira = "-";
-
-      const m_raf = s.match(/\bR\s*([0-9]+[A-Z]?)\b/i) || s.match(/R([0-9]+)/i);
-      if (m_raf) raf = "R" + m_raf[1].toUpperCase();
-
-      const m_kat = s.match(/\bK\s*([0-9]+(?:[\s,/K]+[0-9]+)*)/i);
-      if (m_kat) {
-        const kval = m_kat[1].split("-")[0].trim();
-        kat = "K" + kval.toUpperCase();
-      }
-
-      const m_sira = s.match(/\bS\s*([0-9]+(?:[\s,/-]+[0-9]+)*)/i);
-      if (m_sira) sira = "S" + m_sira[1].toUpperCase();
-
-      return { raf, kat, sira };
-    }
-
-    async function syncLiveSheets(isManual) {
-      const syncIcon = document.getElementById("syncIcon");
-      if (syncIcon) syncIcon.classList.add("fa-spin");
-
-      let updatedStore = [];
-      let okCount = 0;
-
-      const fileDepts = new Set();
-      try {
-        for (const fs of FILE_SOURCES) {
-          if (pastedLists[fs.dept] || typeof XLSX === "undefined") continue;
-          try {
-            const r = await fetch(`${fs.file}?t=${Date.now()}`);
-            if (!r.ok) continue;
-            const rows = excelToRows(new Uint8Array(await r.arrayBuffer()));
-            const res = parseTableRows(rows, fs.dept);
-            if (res.items.length) {
-              updatedStore.push(...sortByShelf(res.items));
-              fileDepts.add(fs.dept);
-              okCount++;
-            }
-          } catch (e) {}
-        }
-
-        for (const cfg of sheetsList) {
-          if (pastedLists[cfg.dept]) continue; // bu bölüm yapıştırılan listeden geliyor
-          if (fileDepts.has(cfg.dept)) continue; // bu bölüm GitHub'daki Excel'den geliyor
-          const sheetParam = cfg.sheet ? `&sheet=${encodeURIComponent(cfg.sheet)}` : '';
-          const url = `https://docs.google.com/spreadsheets/d/${cfg.id}/gviz/tq?tqx=out:json${sheetParam}&t=${new Date().getTime()}`;
-          
-          try {
-            const resp = await fetch(url);
-            const text = await resp.text();
-            const jsonStr = text.replace(/^[/*\sO_o]*google\.visualization\.Query\.setResponse\(/, "").replace(/\);?\s*$/, "");
-            const parsed = JSON.parse(jsonStr);
-
-            if (parsed && parsed.table) {
-              const cellVal = (cell) => {
-                if (!cell) return "";
-                const v = (cell.f !== undefined && cell.f !== null) ? cell.f : cell.v;
-                return (v !== null && v !== undefined) ? String(v).trim() : "";
-              };
-              const labels = parsed.table.cols.map(c => (c.label || "").trim());
-              const grid = [];
-              if (labels.some(l => l)) grid.push(labels);
-              (parsed.table.rows || []).forEach(r => grid.push((r.c || []).map(cellVal)));
-              const res = parseTableRows(grid, cfg.dept);
-              updatedStore.push(...(cfg.dept === "Talaşlı İmalat" ? sortByShelf(res.items) : res.items));
-              okCount++;
-            }
-          } catch(e) {}
-        }
-
-        if (okCount > 0 || Object.keys(pastedLists).length) {
-          rebuildStore(okCount > 0 ? updatedStore : null);
-          const nowStr = new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' });
-          document.getElementById("statusText").innerHTML = `<i class="fa-solid fa-circle-check text-emerald-600"></i> Liste güncellendi (${store.length} parça).`;
-          document.getElementById("lastSyncTime").innerText = `Son Güncelleme: ${nowStr}`;
-        }
-
-      } catch (err) {
-      } finally {
-        if (syncIcon) syncIcon.classList.remove("fa-spin");
-        renderFilterPills();
-        renderUI();
-      }
-    }
-
-    function renderUI() {
-      const search = (document.getElementById("searchInput").value || "").toLowerCase().trim();
-      document.getElementById("totalCount").innerText = store.length;
-
-      let filtered = store;
-      if (currentFilter !== "Tümü") {
-        filtered = filtered.filter(i => i.dept === currentFilter);
-      }
-
-      if (search) {
-        filtered = filtered.filter(i => 
-          i.code.toLowerCase().includes(search) ||
-          i.name.toLowerCase().includes(search) ||
-          i.address.toLowerCase().includes(search) ||
-          i.raf.toLowerCase().includes(search) ||
-          i.kat.toLowerCase().includes(search) ||
-          i.sira.toLowerCase().includes(search) ||
-          i.ambar.toLowerCase().includes(search) ||
-          i.kutu.toLowerCase().includes(search) ||
-          i.qty.toLowerCase().includes(search) ||
-          Object.values(i.extra || {}).some(v => String(v).toLowerCase().includes(search))
-        );
-      }
-
-      document.getElementById("resultInfo").innerText = `${filtered.length} kayıt listeleniyor`;
-
-      const shown = filtered;
-      const extraKeys = [];
-      shown.forEach(i => Object.keys(i.extra || {}).forEach(k => { if (!extraKeys.includes(k)) extraKeys.push(k); }));
-      document.querySelectorAll(".th-extra").forEach(el => el.remove());
-      const thAct = document.getElementById("thAction");
-      extraKeys.forEach(k => {
-        const th = document.createElement("th");
-        th.className = "th-extra py-3 px-3 text-center text-slate-600";
-        th.textContent = k;
-        thAct.parentNode.insertBefore(th, thAct);
-      });
-      const esc = (s) => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
-
-      const tbody = document.getElementById("resultBody");
-      if (filtered.length === 0) {
-        document.querySelectorAll(".th-extra").forEach(el => el.remove());
-        tbody.innerHTML = `<tr><td colspan="${isAdminOpen ? 11 : 10}" class="text-center py-12 text-slate-400 font-medium">Bu bölüme ait parça listesi bulunmamaktadır.</td></tr>`;
-        return;
-      }
-
-      tbody.innerHTML = shown.map(item => `
-        <tr class="hover:bg-blue-50/50 transition border-b border-slate-100">
-          <td class="py-2.5 px-3 font-semibold text-slate-700 whitespace-nowrap">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] bg-slate-100 border text-slate-600 font-medium">${item.dept}</span>
-          </td>
-          <td class="py-2.5 px-3 font-mono font-bold text-blue-700 text-xs whitespace-nowrap">${item.code}</td>
-          <td class="py-2.5 px-3 min-w-[200px]">
-            <div class="font-bold text-slate-800 text-xs">${item.name}</div>
-          </td>
-          <td class="py-2.5 px-3 text-center whitespace-nowrap">
-            <span class="inline-block px-2 py-0.5 rounded text-[11px] font-mono font-bold bg-amber-50 text-amber-900 border border-amber-200">${item.address}</span>
-          </td>
-          <td class="py-2.5 px-3 text-center font-extrabold text-blue-800 bg-blue-50/40 text-xs whitespace-nowrap">${item.raf}</td>
-          <td class="py-2.5 px-3 text-center font-extrabold text-indigo-800 bg-indigo-50/40 text-xs whitespace-nowrap">${item.kat}</td>
-          <td class="py-2.5 px-3 text-center font-extrabold text-emerald-800 bg-emerald-50/40 text-xs whitespace-nowrap">${item.sira}</td>
-          <td class="py-2.5 px-3 text-center font-mono font-semibold text-purple-800 bg-purple-50/40 text-xs whitespace-nowrap">${item.ambar}</td>
-          <td class="py-2.5 px-3 text-center whitespace-nowrap">
-            ${getKutuBadge(item.kutu)}
-          </td>
-          <td class="py-2.5 px-3 text-center whitespace-nowrap">
-            <span class="inline-block px-2.5 py-0.5 rounded text-xs font-mono font-extrabold bg-rose-50 text-rose-700 border border-rose-200">
-              ${item.qty}
-            </span>
-          </td>
-          ${extraKeys.map(k => `<td class="py-2.5 px-3 text-center text-xs text-slate-700">${item.extra && item.extra[k] ? esc(item.extra[k]) : '<span class="text-slate-300">-</span>'}</td>`).join("")}
-          ${isAdminOpen ? `
-            <td class="py-2.5 px-3 text-center whitespace-nowrap">
-              <button onclick="deleteItem('${item.code}', '${item.dept}')" class="text-rose-500 hover:text-rose-700 p-1 transition cursor-pointer" title="Sil">
-                <i class="fa-solid fa-trash-can"></i>
-              </button>
-            </td>
-          ` : ''}
-        </tr>
-      `).join("");
-    }
-  </script>
+    q.tab = guessTab(f.name, q.kind); queue.push(q);
+  }
+  if (bad.length) showErr("upErr", bad.join(" "));
+  drawQueue();
+}
+const choice = q => ["table", "google"].includes(q.kind) && tabTaken(q.tab.trim()) ? `<div class="radio"><label><input type="radio" name="m${q.id}" value="0" ${q.add ? "" : "checked"}>Eski listenin yerine geçsin</label><label><input type="radio" name="m${q.id}" value="1" ${q.add ? "checked" : ""}>Yanına eklensin</label></div>` : "";
+function drawQueue() {
+  $("queue").innerHTML = queue.map(q => `<div class="item" data-q="${q.id}"><div class="top"><div><strong>${esc(q.name)}</strong><span class="hint">${esc(q.info)}</span></div><button class="x" data-act="unqueue" data-v="${q.id}" aria-label="${esc(q.name)} dosyasını çıkar">×</button></div>
+    <label class="f">Hangi bölümde görünsün?<input class="in" list="tabNames" maxlength="60" value="${esc(q.tab)}"></label><div class="ch">${choice(q)}</div></div>`).join("");
+  $("pubBtn").disabled = !queue.length || publishing;
+}
+$("queue").addEventListener("input", e => {
+  const box = e.target.closest("[data-q]"), q = queue.find(x => x.id === box?.dataset.q); if (!q) return;
+  if (e.target.type === "radio") q.add = e.target.value === "1";
+  else { q.tab = e.target.value; box.querySelector(".ch").innerHTML = choice(q); }
+});
+function openUpload() { if (!$("upDlg").open) { showErr("upErr", ""); drawQueue(); $("upDlg").showModal(); } }
+function openKey(then) { afterKey = then || null; showErr("keyErr", ""); $("keyIn").value = ""; $("keyDel").hidden = !token(); $("keyDlg").showModal(); }
+
+async function run(btn, errId, job) {
+  if (publishing) return;
+  publishing = true; btn.disabled = true; if (errId) showErr(errId, "");
+  try { await job(); }
+  catch (e) {
+    $("toast").hidden = true;
+    const msg = e instanceof TypeError ? "Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin." : e.message;
+    if (errId && btn.closest("dialog")?.open) showErr(errId, msg); else toast(msg, "bad", 9000);
+    if (e.status === 401 && !$("keyDlg").open) { store.del(KEY); openKey(null); showErr("keyErr", msg); }
+  } finally { publishing = false; btn.disabled = false; }
+}
+// Listeyi hemen burada göster, yayına çıkmasını arka planda bekle
+async function applied(d, goTab) {
+  data = d; if (goTab) tab = goTab;
+  await loadAll(); render(); waitLive(d.version);
+}
+function toItem(q) {
+  const it = { id: q.id, tab: q.tab.trim() || "Dosyalar", name: q.name, kind: q.kind, date: new Date().toISOString() };
+  if (["table", "google"].includes(q.kind) && q.add) it.add = true;
+  if (q.kind === "google") return Object.assign(it, { sheetId: q.sheetId, gid: q.gid });
+  // Web sayfası türündeki dosyalar sitede sayfa gibi çalışmasın
+  const e = extOf(q.name), safe = !e ? "bin" : /^(x?html?|xht|xml|md|js|css|scss|sass)$/.test(e) ? e + ".txt" : e;
+  return Object.assign(it, { path: `${DIR}/${q.id}.${safe}`, size: q.file.size });
+}
+function publish(btn, list, extra, done) {
+  return run(btn, "upErr", async () => {
+    const items = list.map(toItem);
+    const d = await commit(`Yükleme: ${items.length} dosya`, list.flatMap((q, i) => q.file ? [{ path: items[i].path, file: q.file }] : []), cur => {
+      const over = new Set(items.filter(i => ["table", "google"].includes(i.kind) && !i.add).map(i => i.tab));
+      cur.items = cur.items.filter(i => !(over.has(i.tab) && ["table", "google"].includes(i.kind))).concat(items);
+      extra?.(cur);
+    });
+    list.forEach(q => q.file && memory.set(q.id, q.file));
+    queue = queue.filter(q => !list.includes(q)); drawQueue(); $("upDlg").close();
+    $("q").value = "";
+    done?.();
+    await applied(d, items.length ? items[0].tab : null);
+  }).finally(() => { $("pubBtn").disabled = !queue.length; });
+}
+
+// Eski sürümde yalnızca bu cihaza kaydedilmiş listeler
+const OLD = { lists: "kanban_pasted_lists_v1", items: "kanban_inventory_store_v5", sheets: "kanban_custom_sheets_v5" };
+function oldLocal() {
+  const j = k => { try { return JSON.parse(store.get(k)); } catch { return null; } };
+  const lists = Object.entries(j(OLD.lists) || {}).filter(([, v]) => Array.isArray(v) && v.length);
+  const parts = (j(OLD.items) || []).filter(i => i.isCustom && !i.isPasted);
+  const sheets = (j(OLD.sheets) || []).filter(s => s.id && !BASE.some(b => b.sheet === s.id));
+  return { lists, parts, sheets, any: lists.length + parts.length + sheets.length > 0 };
+}
+function showLocal() {
+  const o = oldLocal(); $("localBanner").hidden = !o.any; if (!o.any) return;
+  const t = [o.lists.length && `${o.lists.map(l => l[0]).join(", ")} listesi`, o.sheets.length && `${o.sheets.length} E-Tablo bağlantısı`, o.parts.length && `${o.parts.length} malzeme`].filter(Boolean);
+  $("localText").textContent = `Daha önce eklediğiniz ${t.join(", ")} yalnızca bu cihazda kayıtlı, başkaları göremiyor.`;
+}
+function migrate(btn) {
+  const o = oldLocal(), list = [];
+  o.lists.forEach(([t, items]) => {
+    const ex = [...new Set(items.flatMap(i => Object.keys(i.extra || {})))];
+    const rows = [["Malzeme Kodu", "Malzeme Adı", "Kanban Adresi", "Ambar", "Kutu Tipi", "Kapasite / Miktar", ...ex],
+      ...items.map(i => [i.code, i.name, i.address, i.ambar, i.kutu, i.qty, ...ex.map(k => i.extra?.[k] || "")])];
+    const wb = XLSX.utils.book_new(); XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(rows), "Liste");
+    list.push({ id: newId(), tab: t, name: t + ".xlsx", kind: "table", add: false, file: new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx" })]) });
+  });
+  o.sheets.forEach(s => list.push({ id: newId(), tab: s.dept, name: "Google E-Tablo", kind: "google", sheetId: s.id, gid: "", add: true }));
+  publish(btn, list, cur => {
+    cur.parts.push(...o.parts.map(p => ({ id: newId(), tab: p.dept, code: p.code, name: p.name, addr: p.address, ambar: p.ambar, kutu: p.kutu, qty: p.qty })));
+  }, () => { Object.values(OLD).forEach(store.del); showLocal(); });
+}
+
+// ===== OLAYLAR =====
+const needKey = fn => token() ? fn() : openKey(fn);
+const actions = {
+  refresh() { load(); },
+  upload() { openUpload(); },
+  close(b) { b.closest("dialog").close(); },
+  tab(b) { tab = b.dataset.v; render(); scrollTo({ top: 0 }); },
+  sort(b) { const v = view.get(b.dataset.id) || {}, c = +b.dataset.v; view.set(b.dataset.id, v.col === c ? (v.dir > 0 ? { ...v, dir: -1 } : { all: v.all }) : { ...v, col: c, dir: 1 }); render(); },
+  all(b) { view.set(b.dataset.id, { ...view.get(b.dataset.id), all: true }); render(); },
+  key() { openKey(); },
+  forget() { store.del(KEY); $("keyDlg").close(); render(); toast("Anahtar bu cihazdan silindi."); },
+  unqueue(b) { queue = queue.filter(q => q.id !== b.dataset.v); drawQueue(); },
+  publish() { needKey(() => publish($("pubBtn"), queue.slice())); },
+  migrate(b) { needKey(() => migrate(b)); },
+  part() { needKey(() => { $("partForm").reset(); showErr("partErr", ""); if (tab !== "Tümü") $("partForm").elements.tab.value = tab; $("partDlg").showModal(); }); },
+  addPaste() {
+    const t = $("pasteText").value; if (!t.trim()) return showErr("upErr", "Önce satırları yapıştırın.");
+    $("pasteText").value = ""; addFiles([new File([t], "Yapıştırılan liste.tsv")]);
+  },
+  async addSheet() {
+    const u = $("gsUrl").value.trim(), m = /\/d\/([\w-]{15,})/.exec(u) || /^([\w-]{25,})$/.exec(u);
+    if (!m) return showErr("upErr", "Bu bir Google E-Tablo linkine benzemiyor.");
+    const gid = (/[#?&]gid=(\d+)/.exec(u) || [])[1] || "";
+    showErr("upErr", "");
+    try {
+      const t = toTable(await readGoogle(m[1], "", gid));
+      queue.push({ id: newId(), name: "Google E-Tablo", kind: "google", sheetId: m[1], gid, tab: tab === "Tümü" ? "E-Tablo" : tab, add: false, info: `${t?.rows.length || 0} satır bulundu` });
+      $("gsUrl").value = ""; drawQueue();
+    } catch { showErr("upErr", "E-Tablo okunamadı. Paylaşımını “Bağlantıya sahip olan herkes” yapıp tekrar deneyin."); }
+  },
+  delItem(b) {
+    const it = data.items.find(i => i.id === b.dataset.v);
+    if (it && confirm(`“${it.name}” herkes için siteden kaldırılsın mı?`)) run(b, "", async () => applied(await commit("Dosya silindi", [], c => { c.items = c.items.filter(i => i.id !== it.id); })));
+  },
+  delPart(b) {
+    const p = data.parts.find(i => i.id === b.dataset.v);
+    if (p && confirm(`${p.code} kodlu malzeme herkes için silinsin mi?`)) run(b, "", async () => applied(await commit("Malzeme silindi", [], c => { c.parts = c.parts.filter(i => i.id !== p.id); })));
+  }
+};
+document.addEventListener("click", e => { const b = e.target.closest("[data-act]"); if (b) actions[b.dataset.act](b); });
+$("files").addEventListener("change", e => { const f = [...e.target.files]; e.target.value = ""; addFiles(f); });
+let typing; $("q").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(render, 120); });
+$("keyForm").addEventListener("submit", e => {
+  e.preventDefault(); const k = $("keyIn").value.trim();
+  run($("keySave"), "keyErr", async () => {
+    await gh("/git/blobs", { method: "POST", token: k, body: { content: "test", encoding: "utf-8" } });  // yazma izni denemesi, sitede iz bırakmaz
+    if (!store.set(KEY, k)) throw new Error("Tarayıcı anahtarı saklayamadı. Gizli pencere kullanıyorsanız normal pencerede açın.");
+    $("keyIn").value = ""; $("keyDlg").close(); render();
+  }).then(() => { if (!$("keyDlg").open && token()) { const f = afterKey; afterKey = null; f?.(); } });
+});
+$("partForm").addEventListener("submit", e => {
+  e.preventDefault(); const p = { id: newId() };
+  new FormData(e.target).forEach((v, k) => p[k] = String(v).trim());
+  run($("partSave"), "partErr", async () => { const d = await commit("Malzeme eklendi", [], c => c.parts.push(p)); $("partDlg").close(); await applied(d, p.tab); });
+});
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes("Files");
+let depth = 0;
+addEventListener("dragenter", e => { if (hasFiles(e)) { depth++; $("dragover").hidden = false; } });
+addEventListener("dragleave", e => { if (hasFiles(e) && --depth <= 0) { depth = 0; $("dragover").hidden = true; } });
+addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
+addEventListener("drop", e => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; $("dragover").hidden = true; const f = [...e.dataTransfer.files]; if ($("keyDlg").open || $("partDlg").open) return; openUpload(); addFiles(f); });
+addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])]; if (f.length && !$("keyDlg").open && !$("partDlg").open) { e.preventDefault(); openUpload(); addFiles(f); } });
+addEventListener("beforeunload", e => { if (publishing) e.preventDefault(); });
+
+// Açık kalan ekranlar yeni yüklemeleri kendiliğinden alır
+async function check() {
+  if (document.hidden || busy || publishing || Date.now() - lastCommit < 90000) return;
+  try { const d = await readData(); if (d.version !== data.version) load(); } catch {}
+}
+setInterval(check, 120000);
+document.addEventListener("visibilitychange", check);
+
+$("kOwner").textContent = OWNER; $("kRepo").textContent = REPO;
+showLocal(); load();
+</script>
 </body>
 </html>
