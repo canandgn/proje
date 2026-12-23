@@ -1,5 +1,5 @@
 {
- "version": "my01qp06vaxj",
+ "version": "my01uey7kyay",
  "items": [
   {
    "id": "my002o3uivmb",
@@ -43,6 +43,15 @@
    "name": "Google E-Tablo",
    "kind": "google",
    "date": "2026-12-23T11:25:32.440Z",
+   "sheetId": "1aHLuxmIj92Qlopg4o31kThnZYqH2X6Di8a1vQubtQo4",
+   "gid": ""
+  },
+  {
+   "id": "my01u944gfvd",
+   "tab": "Pompa Kumanda",
+   "name": "Google E-Tablo",
+   "kind": "google",
+   "date": "2026-12-23T11:28:26.095Z",
    "sheetId": "1aHLuxmIj92Qlopg4o31kThnZYqH2X6Di8a1vQubtQo4",
    "gid": ""
   }
