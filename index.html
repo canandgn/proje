@@ -66,6 +66,8 @@
   td.name { font-weight:600; min-width:200px; }
   td.addr span { display:inline-block; background:var(--amber-s); color:var(--amber); border-radius:6px; padding:2px 8px; font-weight:600; min-width:104px; }
   td.shelf { font-weight:700; white-space:nowrap; }
+  .act { position:sticky; right:0; background:#fff; width:1px; }
+  th.act { background:var(--soft); }
   mark { background:#ffe28a; color:inherit; border-radius:3px; }
   .more { display:block; width:100%; border:0; background:var(--soft); padding:13px; font-weight:600; color:var(--blue); }
   .empty { text-align:center; padding:56px 20px; color:var(--muted); background:#fff; border:1px solid var(--line); border-radius:14px; }
@@ -139,6 +141,8 @@
     td { display:grid; grid-template-columns:minmax(90px,36%) 1fr; gap:10px; padding:4px 0; border:0; max-width:none; }
     td::before { content:attr(data-l); color:var(--muted); font-size:13px; font-weight:400; overflow-wrap:anywhere; white-space:normal; }
     td.nil { display:none; }
+    td.act { position:static; width:auto; }
+    td.act .btn { justify-self:start; }
     td.code,td.name { font-size:16px; }
     td.addr span { justify-self:start; }
   }
@@ -174,6 +178,7 @@
     <span id="localText"></span>
     <button class="btn sm" data-act="migrate">Herkese yayınla</button>
   </div>
+  <button class="btn sm" id="undoBtn" data-act="restore" style="margin-bottom:14px" hidden></button>
   <div id="list"></div>
 </main>
 
@@ -533,7 +538,7 @@ async function gh(path, opt = {}) {
   }
   return opt.raw ? r : r.json();
 }
-const clean = d => ({ version: d?.version || "", items: Array.isArray(d?.items) ? d.items : [], parts: Array.isArray(d?.parts) ? d.parts : [] });
+const clean = d => ({ version: d?.version || "", items: Array.isArray(d?.items) ? d.items : [], parts: Array.isArray(d?.parts) ? d.parts : [], hidden: Array.isArray(d?.hidden) ? d.hidden : [] });
 const base64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result.split(",")[1] || ""); f.onerror = () => no(new Error("Dosya okunamadı.")); f.readAsDataURL(blob); });
 
 // Dosyalar ve liste tek seferde kaydedilir; yarım kalan yükleme sitede görünmez
@@ -551,6 +556,7 @@ async function commit(message, uploads, change) {
     const cur = clean(paths.has(DATA) ? await (await gh(`/contents/${DATA}?ref=${head}`, { raw: true })).json() : null);
     const before = cur.items.map(i => i.path).filter(Boolean);
     change(cur);
+    cur.hidden = cur.hidden.filter(x => x.s.startsWith("base:") || cur.items.some(i => i.id === x.s));
     cur.version = newId();
     const after = new Set(cur.items.map(i => i.path));
     const tree = [...blobs, { path: DATA, mode: "100644", type: "blob", content: JSON.stringify(cur, null, 1) },
@@ -659,7 +665,19 @@ function status() {
   $("status").textContent = busy ? "Listeler yükleniyor…" : stale ? "Bazı listelere ulaşılamadı. İnternet bağlantınızı kontrol edip Yenile’ye basın." : `Güncel, son kontrol ${now}`;
 }
 
+// Silinen satırlar dosyadan çıkarılmaz, veri.json'da işaretlenir; böylece geri getirilebilir
+const srcOf = b => b.id.split("#")[0];
+function rowKey(b, r) {
+  const k = ["code", "name", "addr"].map(x => b.cols.findIndex(c => c.role === x)).filter(i => i >= 0).map(i => r.c[i]);
+  return (k.some(Boolean) ? k : r.c).join("|");
+}
 function blocks() {
+  const gone = new Set(data.hidden.map(x => x.s + "\n" + x.k));
+  const list = allBlocks();
+  if (!gone.size) return list;
+  return list.filter(b => !gone.has(srcOf(b) + "\n*")).map(b => b.rows ? { ...b, rows: b.rows.filter(r => !gone.has(srcOf(b) + "\n" + rowKey(b, r))) } : b);
+}
+function allBlocks() {
   const out = [];
   BASE.forEach(b => { if (!replaced(b.tab)) out.push(...(loaded.get("base:" + b.tab)?.blocks || [])); });
   data.items.forEach(it => {
@@ -703,6 +721,8 @@ function render() {
   $("tabs").innerHTML = ["Tümü", ...names].map(t => `<button class="tab ${t === tab ? "on" : ""}" ${t === tab ? 'aria-current="true"' : ""} data-act="tab" data-v="${esc(t)}">${esc(t)}<b>${count(t).toLocaleString("tr-TR")}</b></button>`).join("");
   $("tabs").scrollLeft = keepX;
   $("tabNames").innerHTML = names.map(n => `<option>${esc(n)}</option>`).join("");
+  const gone = data.hidden.filter(x => tab === "Tümü" || x.t === tab).length;
+  $("undoBtn").hidden = !token() || !gone; $("undoBtn").textContent = `Silinenleri geri getir (${gone})`;
   $("partBtn").hidden = $("upBtn").hidden = !token(); $("logText").textContent = token() ? "Çıkış" : "Yönetici";
 
   const shown = all.filter(b => (tab === "Tümü" || b.tab === tab) && (b.n || (b.rows && !ts.length && b.item)));
@@ -725,10 +745,10 @@ function render() {
 }
 function blockHtml(b, ts) {
   const it = b.item;
-  const acts = !it ? "" : [
+  const acts = !it ? (token() && b.id.startsWith("base:") ? `<button class="btn sm del" data-act="delBase" data-v="${esc(b.tab)}">Listeyi sil</button>` : "") : [
     it.kind === "google" ? `<a class="btn sm" target="_blank" rel="noopener" href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(it.sheetId)}/edit">E-Tabloyu aç</a>`
       : `<a class="btn sm" href="${esc(fileUrl(it))}" download="${esc(it.name)}">İndir</a>`,
-    token() ? `<button class="btn sm del" data-act="delItem" data-v="${esc(it.id)}">Sil</button>` : ""].join("");
+    token() ? `<button class="btn sm del" data-act="delItem" data-v="${esc(it.id)}">${b.rows ? "Listeyi sil" : "Sil"}</button>` : ""].join("");
   const where = b.title !== b.tab ? b.tab : "";
   const sub = [where, b.sub, b.rows ? `${b.n.toLocaleString("tr-TR")} satır` : ""].filter(Boolean).join(" · ");
   let h = `<div class="bh"><div><h2>${esc(b.title)}</h2><p>${esc(sub)}</p></div>${acts}</div>`;
@@ -741,9 +761,9 @@ function blockHtml(b, ts) {
     const co = new Intl.Collator("tr", { numeric: true });
     rows = rows.slice().sort((x, y) => { const a = x.c[v.col], c = y.c[v.col]; return !a || !c ? (a ? -1 : c ? 1 : 0) : co.compare(a, c) * v.dir; });
   }
-  const parts = b.id.startsWith("parts:") && token();
-  h += `<div class="tw"><table><thead><tr>${b.cols.map((c, i) => `<th${v.col === i ? ` aria-sort="${v.dir > 0 ? "ascending" : "descending"}"` : ""}><button data-act="sort" data-id="${esc(b.id)}" data-v="${i}">${esc(c.n)}${v.col === i ? (v.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}${parts ? "<th></th>" : ""}</tr></thead><tbody>`;
-  h += rows.slice(0, limit).map(r => `<tr>${b.cols.map((c, i) => { const x = r.c[i]; return `<td class="${c.role}${x ? "" : " nil"}" data-l="${esc(c.n)}">${x ? (c.role === "addr" ? `<span>${hl(x, ts)}</span>` : hl(x, ts)) : ""}</td>`; }).join("")}${parts ? `<td data-l=""><button class="btn sm del" data-act="delPart" data-v="${esc(r.part)}">Sil</button></td>` : ""}</tr>`).join("");
+  const canDel = token(), parts = b.id.startsWith("parts:");
+  h += `<div class="tw"><table><thead><tr>${b.cols.map((c, i) => `<th${v.col === i ? ` aria-sort="${v.dir > 0 ? "ascending" : "descending"}"` : ""}><button data-act="sort" data-id="${esc(b.id)}" data-v="${i}">${esc(c.n)}${v.col === i ? (v.dir > 0 ? " ↑" : " ↓") : ""}</button></th>`).join("")}${canDel ? `<th class="act"></th>` : ""}</tr></thead><tbody>`;
+  h += rows.slice(0, limit).map(r => `<tr>${b.cols.map((c, i) => { const x = r.c[i]; return `<td class="${c.role}${x ? "" : " nil"}" data-l="${esc(c.n)}">${x ? (c.role === "addr" ? `<span>${hl(x, ts)}</span>` : hl(x, ts)) : ""}</td>`; }).join("")}${canDel ? `<td class="act" data-l=""><button class="btn sm del" ${parts ? `data-act="delPart" data-v="${esc(r.part)}"` : `data-act="delRow" data-id="${esc(srcOf(b))}" data-t="${esc(b.tab)}" data-v="${esc(rowKey(b, r))}"`}>Sil</button></td>` : ""}</tr>`).join("");
   h += "</tbody></table></div>";
   if (rows.length > limit) h += `<button class="more" data-act="all" data-id="${esc(b.id)}">Tümünü göster (${rows.length.toLocaleString("tr-TR")} satır)</button>`;
   return h;
@@ -920,6 +940,18 @@ const actions = {
   delItem(b) {
     const it = data.items.find(i => i.id === b.dataset.v);
     if (it && confirm(`“${it.name}” herkes için siteden kaldırılsın mı?`)) run(b, "", async () => applied(await commit("Dosya silindi", [], c => { c.items = c.items.filter(i => i.id !== it.id); })));
+  },
+  delRow(b) {
+    const { id: s, t, v: k } = b.dataset;
+    if (confirm(`“${k.split("|").filter(Boolean).slice(0, 2).join(" ")}” satırı herkes için silinsin mi?`)) run(b, "", async () => applied(await commit("Satır silindi", [], c => { c.hidden.push({ s, t, k }); })));
+  },
+  delBase(b) {
+    const t = b.dataset.v;
+    if (confirm(`${t} listesinin tamamı herkes için silinsin mi?`)) run(b, "", async () => applied(await commit("Liste silindi", [], c => { c.hidden.push({ s: "base:" + t, t, k: "*" }); })));
+  },
+  restore(b) {
+    const t = tab;
+    if (confirm(`${t === "Tümü" ? "Tüm bölümlerde" : t + " bölümünde"} sildiğiniz satırlar geri gelsin mi?`)) run(b, "", async () => applied(await commit("Silinenler geri getirildi", [], c => { c.hidden = c.hidden.filter(x => t !== "Tümü" && x.t !== t); })));
   },
   delPart(b) {
     const p = data.parts.find(i => i.id === b.dataset.v);
