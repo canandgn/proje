@@ -1,5 +1,5 @@
 {
- "version": "mxzq3uv8z9dt",
+ "version": "mxzq4c2xdy1v",
  "items": [
   {
    "id": "mxzq25nkromr",
@@ -9,6 +9,33 @@
    "date": "2026-12-23T05:59:50.591Z",
    "path": "yuklenen/mxzq25nkromr.xlsx",
    "size": 26161
+  },
+  {
+   "id": "mxzq46mi6hmw",
+   "tab": "Talaşlı İmalat",
+   "name": "Talaşlı İmalat.xlsx",
+   "kind": "table",
+   "date": "2026-12-23T06:00:08.748Z",
+   "path": "yuklenen/mxzq46mi6hmw.xlsx",
+   "size": 93869
+  },
+  {
+   "id": "mxzq46ozibkf",
+   "tab": "Yarımamul",
+   "name": "Yarımamul.xlsx",
+   "kind": "table",
+   "date": "2026-12-23T06:00:08.748Z",
+   "path": "yuklenen/mxzq46ozibkf.xlsx",
+   "size": 63896
+  },
+  {
+   "id": "mxzq46qjbk9n",
+   "tab": "Kol",
+   "name": "Kol.xlsx",
+   "kind": "table",
+   "date": "2026-12-23T06:00:08.748Z",
+   "path": "yuklenen/mxzq46qjbk9n.xlsx",
+   "size": 62928
   }
  ],
  "parts": []
