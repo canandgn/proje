@@ -1,5 +1,5 @@
 {
- "version": "my01nu56lz0p",
+ "version": "my01qp06vaxj",
  "items": [
   {
    "id": "my002o3uivmb",
@@ -35,6 +35,15 @@
    "kind": "google",
    "date": "2026-12-23T11:23:19.207Z",
    "sheetId": "10qhfCwSi_adMpczEecClnr2YH0X-HEjjTayYUnhY52s",
+   "gid": ""
+  },
+  {
+   "id": "my01qko7jn90",
+   "tab": "Yarımamul",
+   "name": "Google E-Tablo",
+   "kind": "google",
+   "date": "2026-12-23T11:25:32.440Z",
+   "sheetId": "1aHLuxmIj92Qlopg4o31kThnZYqH2X6Di8a1vQubtQo4",
    "gid": ""
   }
  ],
