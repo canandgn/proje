@@ -1,5 +1,5 @@
 {
- "version": "my02tj7zn0a0",
+ "version": "my034vqr3lgd",
  "items": [
   {
    "id": "my002o3uivmb",
@@ -11,58 +11,58 @@
    "size": 33234
   },
   {
-   "id": "my002tscyjtl",
+   "id": "my034mf0xihl",
    "tab": "Hortum",
-   "name": "Google E-Tablo",
-   "kind": "google",
-   "date": "2026-12-23T10:40:42.671Z",
-   "sheetId": "1s2rUS1K6o5S7uUqpIwmh9Jk4I7etcjt9j5G58vK_K7c",
-   "gid": ""
+   "name": "Hortum.xlsx",
+   "kind": "table",
+   "date": "2026-12-23T12:04:24.071Z",
+   "path": "yuklenen/my034mf0xihl.xlsx",
+   "size": 22778
   },
   {
-   "id": "my01m9y8j0k2",
+   "id": "my034m88iq13",
    "tab": "Montaj",
-   "name": "Google E-Tablo",
-   "kind": "google",
-   "date": "2026-12-23T11:23:19.207Z",
-   "sheetId": "10qhfCwSi_adMpczEecClnr2YH0X-HEjjTayYUnhY52s",
-   "gid": ""
+   "name": "Montaj.xlsx",
+   "kind": "table",
+   "date": "2026-12-23T12:04:24.079Z",
+   "path": "yuklenen/my034m88iq13.xlsx",
+   "size": 80136
   },
   {
-   "id": "my01qko7jn90",
+   "id": "my034ma5fwho",
    "tab": "Yarımamul",
-   "name": "Google E-Tablo",
-   "kind": "google",
-   "date": "2026-12-23T11:25:32.440Z",
-   "sheetId": "1aHLuxmIj92Qlopg4o31kThnZYqH2X6Di8a1vQubtQo4",
-   "gid": ""
+   "name": "Yarımamul.xlsx",
+   "kind": "table",
+   "date": "2026-12-23T12:04:24.079Z",
+   "path": "yuklenen/my034ma5fwho.xlsx",
+   "size": 43245
   },
   {
-   "id": "my02fa4mkld9",
+   "id": "my034m50118y",
    "tab": "Pompa Kumanda",
-   "name": "Google E-Tablo",
-   "kind": "google",
-   "date": "2026-12-23T11:44:42.909Z",
-   "sheetId": "1RkaytysX_I3daTlGmAP_HN95T198VcVNZVf4Ang73vo",
-   "gid": ""
+   "name": "Pompa Kumanda.xlsx",
+   "kind": "table",
+   "date": "2026-12-23T12:04:24.079Z",
+   "path": "yuklenen/my034m50118y.xlsx",
+   "size": 17091
   },
   {
-   "id": "my02l0u4rz02",
+   "id": "my034m6d7d9i",
    "tab": "Talaşlı İmalat",
-   "name": "Google E-Tablo",
-   "kind": "google",
-   "date": "2026-12-23T11:49:11.102Z",
-   "sheetId": "1RYrEmPP-h-bM2DmDuqHjDxNZ3kdwJBCAocWqtYHdqPM",
-   "gid": ""
+   "name": "Talaşlı İmalat.xlsx",
+   "kind": "table",
+   "date": "2026-12-23T12:04:24.079Z",
+   "path": "yuklenen/my034m6d7d9i.xlsx",
+   "size": 34610
   },
   {
-   "id": "my02tfz09tdy",
+   "id": "my034mbvs3dx",
    "tab": "Depo",
-   "name": "Google E-Tablo",
-   "kind": "google",
-   "date": "2026-12-23T11:55:44.499Z",
-   "sheetId": "1VlFFzlYsoqX6pMpS9y6kmpkU7h8q1q3IZzWpqZyt-CE",
-   "gid": ""
+   "name": "Depo.xlsx",
+   "kind": "table",
+   "date": "2026-12-23T12:04:24.079Z",
+   "path": "yuklenen/my034mbvs3dx.xlsx",
+   "size": 207792
   }
  ],
  "parts": [],
@@ -81,6 +81,68 @@
    "s": "base:Talaşlı İmalat",
    "t": "Talaşlı İmalat",
    "k": "*"
+  }
+ ],
+ "trash": [
+  {
+   "id": "my002tscyjtl",
+   "tab": "Hortum",
+   "name": "Google E-Tablo",
+   "kind": "google",
+   "date": "2026-12-23T10:40:42.671Z",
+   "sheetId": "1s2rUS1K6o5S7uUqpIwmh9Jk4I7etcjt9j5G58vK_K7c",
+   "gid": "",
+   "gone": "2026-12-23T12:04:36.147Z"
+  },
+  {
+   "id": "my01m9y8j0k2",
+   "tab": "Montaj",
+   "name": "Google E-Tablo",
+   "kind": "google",
+   "date": "2026-12-23T11:23:19.207Z",
+   "sheetId": "10qhfCwSi_adMpczEecClnr2YH0X-HEjjTayYUnhY52s",
+   "gid": "",
+   "gone": "2026-12-23T12:04:36.147Z"
+  },
+  {
+   "id": "my01qko7jn90",
+   "tab": "Yarımamul",
+   "name": "Google E-Tablo",
+   "kind": "google",
+   "date": "2026-12-23T11:25:32.440Z",
+   "sheetId": "1aHLuxmIj92Qlopg4o31kThnZYqH2X6Di8a1vQubtQo4",
+   "gid": "",
+   "gone": "2026-12-23T12:04:36.147Z"
+  },
+  {
+   "id": "my02fa4mkld9",
+   "tab": "Pompa Kumanda",
+   "name": "Google E-Tablo",
+   "kind": "google",
+   "date": "2026-12-23T11:44:42.909Z",
+   "sheetId": "1RkaytysX_I3daTlGmAP_HN95T198VcVNZVf4Ang73vo",
+   "gid": "",
+   "gone": "2026-12-23T12:04:36.147Z"
+  },
+  {
+   "id": "my02l0u4rz02",
+   "tab": "Talaşlı İmalat",
+   "name": "Google E-Tablo",
+   "kind": "google",
+   "date": "2026-12-23T11:49:11.102Z",
+   "sheetId": "1RYrEmPP-h-bM2DmDuqHjDxNZ3kdwJBCAocWqtYHdqPM",
+   "gid": "",
+   "gone": "2026-12-23T12:04:36.147Z"
+  },
+  {
+   "id": "my02tfz09tdy",
+   "tab": "Depo",
+   "name": "Google E-Tablo",
+   "kind": "google",
+   "date": "2026-12-23T11:55:44.499Z",
+   "sheetId": "1VlFFzlYsoqX6pMpS9y6kmpkU7h8q1q3IZzWpqZyt-CE",
+   "gid": "",
+   "gone": "2026-12-23T12:04:36.147Z"
   }
  ]
 }
