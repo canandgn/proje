@@ -20,23 +20,22 @@
   svg { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .wrap { max-width:1320px; margin:0 auto; padding:0 20px; }
 
-  header { background:var(--ink); color:#fff; }
-  header .wrap { display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding-top:16px; padding-bottom:16px; }
-  .brand { margin-right:auto; }
-  h1 { margin:0; font-size:21px; font-weight:700; letter-spacing:-.2px; }
-  .brand p { margin:2px 0 0; font-size:13px; color:#aebbd0; }
+  header { position:sticky; top:0; z-index:30; background:#fff; border-bottom:1px solid var(--line); }
+  .logo { height:34px; width:auto; flex:none; }
+  header .wrap { display:flex; align-items:center; gap:10px; height:68px; }
+  .brand { margin-right:auto; margin-left:8px; padding-left:18px; border-left:1px solid var(--line); min-width:0; }
+  h1 { margin:0; font-size:18px; font-weight:700; letter-spacing:-.2px; }
+  .brand p { margin:2px 0 0; font-size:13px; color:var(--muted); }
 
   .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:42px; padding:0 16px; border:1px solid var(--line); border-radius:10px; background:#fff; font-weight:600; font-size:14px; text-decoration:none; color:var(--ink); white-space:nowrap; }
   .btn:hover { background:var(--soft); }
   .btn.main { background:var(--blue); border-color:var(--blue); color:#fff; }
   .btn.main:hover { background:var(--blue-d); }
-  .btn.dark { background:transparent; border-color:#3a4a68; color:#fff; }
-  .btn.dark:hover { background:#22314f; }
   .btn.sm { min-height:36px; padding:0 12px; font-size:13px; }
   .btn.del { color:var(--red); }
   .btn:disabled { opacity:.5; cursor:default; }
 
-  .find { position:sticky; top:0; z-index:20; background:var(--bg); padding:16px 0 10px; border-bottom:1px solid transparent; }
+  .find { position:sticky; top:68px; z-index:20; background:var(--bg); padding:16px 0 10px; border-bottom:1px solid transparent; }
   .search { position:relative; }
   .search svg { position:absolute; left:16px; top:17px; color:var(--muted); width:20px; height:20px; }
   .search input { width:100%; height:54px; padding:0 16px 0 48px; border:1px solid #c6d0de; border-radius:14px; background:#fff; font-size:17px; }
@@ -113,9 +112,12 @@
 
   @media (max-width:720px) {
     .wrap { padding:0 12px; }
-    h1 { font-size:18px; }
-    .brand { flex:1 0 100%; }
-    header .btn { flex:1; padding:0 10px; }
+    header .wrap { height:60px; gap:7px; }
+    .logo { height:26px; margin-right:auto; }
+    .brand { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    header .btn { padding:0; width:42px; }
+    header .btn span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+    .find { top:60px; }
     .search input { font-size:16px; }
     .two { grid-template-columns:1fr; }
     .tw { overflow:visible; }
@@ -135,13 +137,15 @@
 
 <header>
   <div class="wrap">
+    <img class="logo" width="327" height="76" alt="Önallar" src="data:image/png;base64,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">
     <div class="brand">
       <h1>Kanban Kart ve Adres Takip</h1>
       <p>Malzeme kodunu yazın, rafını bulun</p>
     </div>
-    <button class="btn dark" data-act="refresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg>Yenile</button>
-    <button class="btn dark" data-act="part" id="partBtn" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Malzeme Ekle</button>
-    <button class="btn main" data-act="upload"><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg>Dosya Yükle</button>
+    <button class="btn dark" data-act="refresh"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 6.3M20 5v6h-6"/></svg><span>Yenile</span></button>
+    <button class="btn dark" data-act="part" id="partBtn" hidden><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Malzeme Ekle</span></button>
+    <button class="btn dark" data-act="login" id="logBtn"><svg viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg><span id="logText">Yönetici</span></button>
+    <button class="btn main" data-act="upload" id="upBtn" hidden><svg viewBox="0 0 24 24"><path d="M12 16V4M7 9l5-5 5 5M4 16v4h16v-4"/></svg><span>Dosya Yükle</span></button>
   </div>
 </header>
 
@@ -189,17 +193,30 @@
     <div class="err" id="upErr" role="alert" hidden></div>
     <p class="hint">Yüklediğiniz dosyayı linki bilen herkes görebilir ve indirebilir.</p>
     <div class="foot">
-      <button class="btn" data-act="key">Yükleme anahtarı</button>
+      <button class="btn" data-act="key">Şifre / anahtar değiştir</button>
       <button class="btn main" id="pubBtn" data-act="publish" disabled>Herkese yayınla</button>
     </div>
   </div>
+</dialog>
+
+<!-- ŞİFRE -->
+<dialog id="pwDlg" aria-labelledby="pwT" style="width:min(420px,calc(100vw - 24px))">
+  <div class="dh"><h2 id="pwT">Yönetici girişi</h2><button class="x" data-act="close" aria-label="Kapat">×</button></div>
+  <form class="db" id="pwForm">
+    <label class="f">Şifreniz<input class="in" id="pwIn" type="password" autocomplete="current-password" required></label>
+    <div class="err" id="pwErr" role="alert" hidden></div>
+    <div class="foot">
+      <button class="btn" type="button" data-act="key">Şifremi unuttum</button>
+      <button class="btn main" id="pwSave">Giriş yap</button>
+    </div>
+  </form>
 </dialog>
 
 <!-- ANAHTAR -->
 <dialog id="keyDlg" aria-labelledby="keyT">
   <div class="dh"><h2 id="keyT">Bir kereye mahsus kurulum</h2><button class="x" data-act="close" aria-label="Kapat">×</button></div>
   <form class="db" id="keyForm">
-    <p>Dosyaların herkese açılması için bu cihazın sitenize yazma izni olmalı. Anahtarı bir kez girersiniz, sonra doğrudan yüklersiniz.</p>
+    <p>Dosyaların herkese açılması için bu cihazın sitenize yazma izni olmalı. Anahtarı bir kez girip kendinize bir şifre belirlersiniz. Sonra yalnızca şifrenizle girersiniz.</p>
     <ol>
       <li><a href="https://github.com/settings/personal-access-tokens/new?name=Kanban+yukleme&description=Kanban+sitesine+dosya+yukleme&contents=write" target="_blank" rel="noopener">GitHub’da anahtar sayfasını açın</a> (<span id="kOwner"></span> hesabıyla).</li>
       <li><b>Repository access</b> bölümünde <b>Only select repositories</b> seçip <b id="kRepo"></b> deposunu işaretleyin.</li>
@@ -209,7 +226,11 @@
     <label class="f">Yükleme anahtarı
       <input class="in" id="keyIn" type="password" autocomplete="off" placeholder="github_pat_…" required>
     </label>
-    <p class="hint">Anahtar yalnızca bu tarayıcıda saklanır. Ortak kullanılan bir bilgisayara girmeyin, kimseyle paylaşmayın.</p>
+    <div class="two">
+      <label class="f">Yeni şifreniz<input class="in" id="keyPw" type="password" autocomplete="new-password" minlength="6" required></label>
+      <label class="f">Şifre tekrar<input class="in" id="keyPw2" type="password" autocomplete="new-password" minlength="6" required></label>
+    </div>
+    <p class="hint">En az 6 karakter. Anahtar bu tarayıcıda şifrenizle kilitli saklanır. Şifreyi unutursanız yeni anahtar alıp yeni şifre belirlersiniz.</p>
     <div class="err" id="keyErr" role="alert" hidden></div>
     <div class="foot">
       <button class="btn del" type="button" id="keyDel" data-act="forget" hidden>Bu cihazdan sil</button>
@@ -278,7 +299,25 @@ const store = {
   set(k, v) { try { localStorage.setItem(k, v); return true; } catch { return false; } },
   del(k) { try { localStorage.removeItem(k); } catch {} }
 };
-const token = () => store.get(KEY) || "";
+// Yazma anahtarı diskte yalnızca şifreyle kilitli durur; açık hali sayfa kapanınca kaybolur
+let session = "";
+const token = () => session;
+const b64 = u => btoa(String.fromCharCode(...u)), unb64 = t => Uint8Array.from(atob(t), c => c.charCodeAt(0));
+async function pwKey(pw, salt) {
+  const k = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", hash: "SHA-256", salt, iterations: 600000 }, k, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]);
+}
+async function lockKey(k, pw) {
+  const s = crypto.getRandomValues(new Uint8Array(16)), i = crypto.getRandomValues(new Uint8Array(12));
+  const d = await crypto.subtle.encrypt({ name: "AES-GCM", iv: i }, await pwKey(pw, s), new TextEncoder().encode(k));
+  return JSON.stringify({ s: b64(s), i: b64(i), d: b64(new Uint8Array(d)) });
+}
+const saved = () => { try { const o = JSON.parse(store.get(KEY)); return o?.s && o.i && o.d ? o : null; } catch { return null; } };
+async function unlockKey(pw) {
+  const o = saved();
+  try { return new TextDecoder().decode(await crypto.subtle.decrypt({ name: "AES-GCM", iv: unb64(o.i) }, await pwKey(pw, unb64(o.s)), unb64(o.d))); }
+  catch { throw new Error("Şifre yanlış."); }
+}
 const extOf = n => (/\.([a-z0-9]{1,8})$/i.exec(n) || ["", ""])[1].toLowerCase();
 const sizeText = b => b > 1048576 ? (b / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(b / 1024)) + " KB";
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -614,7 +653,7 @@ function render() {
   $("tabs").innerHTML = ["Tümü", ...names].map(t => `<button class="tab ${t === tab ? "on" : ""}" ${t === tab ? 'aria-current="true"' : ""} data-act="tab" data-v="${esc(t)}">${esc(t)}<b>${count(t).toLocaleString("tr-TR")}</b></button>`).join("");
   $("tabs").scrollLeft = keepX;
   $("tabNames").innerHTML = names.map(n => `<option>${esc(n)}</option>`).join("");
-  $("partBtn").hidden = !token();
+  $("partBtn").hidden = $("upBtn").hidden = !token(); $("logText").textContent = token() ? "Çıkış" : "Yönetici";
 
   const shown = all.filter(b => (tab === "Tümü" || b.tab === tab) && (b.n || (b.rows && !ts.length && b.item)));
   // Açık PDF/video yeniden yüklenmesin diye değişmeyen bloklara dokunma
@@ -628,7 +667,7 @@ function render() {
     const el = document.createElement("div"); el.className = "empty";
     el.innerHTML = busy && !ts.length ? "<strong>Yükleniyor…</strong>"
       : ts.length ? `<strong>Sonuç bulunamadı</strong>${tab !== "Tümü" && count("Tümü") ? `Diğer bölümlerde ${count("Tümü")} sonuç var.<br><button class="btn" data-act="tab" data-v="Tümü">Tümünde göster</button>` : "Yazımı kontrol edin veya daha kısa arayın."}`
-      : `<strong>Bu bölümde henüz liste yok</strong>Excel, PDF, fotoğraf; elinizde ne varsa yükleyin.<br><button class="btn main" data-act="upload">Dosya Yükle</button>`;
+      : `<strong>Bu bölümde henüz liste yok</strong>${token() ? `Excel, PDF, fotoğraf; elinizde ne varsa yükleyin.<br><button class="btn main" data-act="upload">Dosya Yükle</button>` : "Yüklendiğinde burada görünecek."}`;
     next.push(el);
   }
   const list = $("list");
@@ -716,7 +755,15 @@ $("queue").addEventListener("input", e => {
   else { q.tab = e.target.value; box.querySelector(".ch").innerHTML = choice(q); }
 });
 function openUpload() { if (!$("upDlg").open) { showErr("upErr", ""); drawQueue(); $("upDlg").showModal(); } }
-function openKey(then) { afterKey = then || null; showErr("keyErr", ""); $("keyIn").value = ""; $("keyDel").hidden = !token(); $("keyDlg").showModal(); }
+function openKey(then) { afterKey = then || null; showErr("keyErr", ""); $("keyForm").reset(); $("keyDel").hidden = !store.get(KEY);
+  if (!saved()) $("keyIn").value = store.get(KEY) || "";  // önceki sürümde şifresiz kaydedilmiş anahtar
+  $("keyDlg").showModal(); }
+function needKey(fn) {
+  if (token()) return fn?.();
+  if (!saved()) return openKey(fn);
+  afterKey = fn || null; showErr("pwErr", ""); $("pwForm").reset(); $("pwDlg").showModal();
+}
+const resume = () => { const f = afterKey; afterKey = null; f?.(); };
 
 async function run(btn, errId, job) {
   if (publishing) return;
@@ -726,7 +773,7 @@ async function run(btn, errId, job) {
     $("toast").hidden = true;
     const msg = e instanceof TypeError ? "Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin." : e.message;
     if (errId && btn.closest("dialog")?.open) showErr(errId, msg); else toast(msg, "bad", 9000);
-    if (e.status === 401 && !$("keyDlg").open) { store.del(KEY); openKey(null); showErr("keyErr", msg); }
+    if (e.status === 401 && !$("keyDlg").open) { session = ""; store.del(KEY); render(); openKey(null); showErr("keyErr", msg); }
   } finally { publishing = false; btn.disabled = false; }
 }
 // Listeyi hemen burada göster, yayına çıkmasını arka planda bekle
@@ -788,16 +835,16 @@ function migrate(btn) {
 }
 
 // ===== OLAYLAR =====
-const needKey = fn => token() ? fn() : openKey(fn);
 const actions = {
   refresh() { load(); },
-  upload() { openUpload(); },
+  upload() { needKey(openUpload); },
+  login() { if (token()) { session = ""; queue = []; render(); toast("Çıkış yapıldı."); } else needKey(); },
   close(b) { b.closest("dialog").close(); },
   tab(b) { tab = b.dataset.v; render(); scrollTo({ top: 0 }); },
   sort(b) { const v = view.get(b.dataset.id) || {}, c = +b.dataset.v; view.set(b.dataset.id, v.col === c ? (v.dir > 0 ? { ...v, dir: -1 } : { all: v.all }) : { ...v, col: c, dir: 1 }); render(); },
   all(b) { view.set(b.dataset.id, { ...view.get(b.dataset.id), all: true }); render(); },
-  key() { openKey(); },
-  forget() { store.del(KEY); $("keyDlg").close(); render(); toast("Anahtar bu cihazdan silindi."); },
+  key() { const f = $("pwDlg").open ? afterKey : null; $("pwDlg").close(); openKey(f); },
+  forget() { store.del(KEY); session = ""; $("keyDlg").close(); $("upDlg").close(); render(); toast("Anahtar bu cihazdan silindi."); },
   unqueue(b) { queue = queue.filter(q => q.id !== b.dataset.v); drawQueue(); },
   publish() { needKey(() => publish($("pubBtn"), queue.slice())); },
   migrate(b) { needKey(() => migrate(b)); },
@@ -831,11 +878,18 @@ $("files").addEventListener("change", e => { const f = [...e.target.files]; e.ta
 let typing; $("q").addEventListener("input", () => { clearTimeout(typing); typing = setTimeout(render, 120); });
 $("keyForm").addEventListener("submit", e => {
   e.preventDefault(); const k = $("keyIn").value.trim();
+  const pw = $("keyPw").value;
+  if (pw !== $("keyPw2").value) return showErr("keyErr", "İki şifre aynı değil.");
   run($("keySave"), "keyErr", async () => {
     await gh("/git/blobs", { method: "POST", token: k, body: { content: "test", encoding: "utf-8" } });  // yazma izni denemesi, sitede iz bırakmaz
-    if (!store.set(KEY, k)) throw new Error("Tarayıcı anahtarı saklayamadı. Gizli pencere kullanıyorsanız normal pencerede açın.");
-    $("keyIn").value = ""; $("keyDlg").close(); render();
-  }).then(() => { if (!$("keyDlg").open && token()) { const f = afterKey; afterKey = null; f?.(); } });
+    if (!store.set(KEY, await lockKey(k, pw))) throw new Error("Tarayıcı anahtarı saklayamadı. Gizli pencere kullanıyorsanız normal pencerede açın.");
+    session = k; $("keyForm").reset(); $("keyDlg").close(); render(); toast("Giriş yapıldı.", "ok");
+  }).then(() => { if (!$("keyDlg").open && token()) resume(); });
+});
+$("pwForm").addEventListener("submit", e => {
+  e.preventDefault();
+  run($("pwSave"), "pwErr", async () => { session = await unlockKey($("pwIn").value); $("pwForm").reset(); $("pwDlg").close(); render(); })
+    .then(() => { if (!$("pwDlg").open && token()) resume(); });
 });
 $("partForm").addEventListener("submit", e => {
   e.preventDefault(); const p = { id: newId() };
@@ -847,8 +901,8 @@ let depth = 0;
 addEventListener("dragenter", e => { if (hasFiles(e)) { depth++; $("dragover").hidden = false; } });
 addEventListener("dragleave", e => { if (hasFiles(e) && --depth <= 0) { depth = 0; $("dragover").hidden = true; } });
 addEventListener("dragover", e => { if (hasFiles(e)) e.preventDefault(); });
-addEventListener("drop", e => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; $("dragover").hidden = true; const f = [...e.dataTransfer.files]; if ($("keyDlg").open || $("partDlg").open) return; openUpload(); addFiles(f); });
-addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])]; if (f.length && !$("keyDlg").open && !$("partDlg").open) { e.preventDefault(); openUpload(); addFiles(f); } });
+addEventListener("drop", e => { if (!hasFiles(e)) return; e.preventDefault(); depth = 0; $("dragover").hidden = true; const f = [...e.dataTransfer.files]; if (document.querySelector("dialog[open]:not(#upDlg)")) return; needKey(() => { openUpload(); addFiles(f); }); });
+addEventListener("paste", e => { const f = [...(e.clipboardData?.files || [])]; if (f.length && !document.querySelector("dialog[open]:not(#upDlg)")) { e.preventDefault(); needKey(() => { openUpload(); addFiles(f); }); } });
 addEventListener("beforeunload", e => { if (publishing) e.preventDefault(); });
 
 // Açık kalan ekranlar yeni yüklemeleri kendiliğinden alır
