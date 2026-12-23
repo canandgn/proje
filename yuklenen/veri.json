@@ -1,5 +1,5 @@
 {
- "version": "mxzqmhozb44k",
+ "version": "mxzqn55y5qun",
  "items": [
   {
    "id": "mxzq46mi6hmw",
@@ -26,6 +26,15 @@
    "kind": "table",
    "date": "2026-12-23T06:14:19.290Z",
    "path": "yuklenen/mxzqm1amb7m1.xlsx",
+   "size": 26161
+  },
+  {
+   "id": "mxzqmvf6cjy0",
+   "tab": "Yarımamul",
+   "name": "sonYARIMAMUL Kanban Listesi 17.12.xlsx",
+   "kind": "table",
+   "date": "2026-12-23T06:14:50.224Z",
+   "path": "yuklenen/mxzqmvf6cjy0.xlsx",
    "size": 26161
   }
  ],
