@@ -524,18 +524,37 @@ function baseTable(grid, tab) {
 }
 
 // ===== GITHUB =====
+const WAIT = 30000, STALL = 40000;   // yanıt gelmezse bu kadar beklenir (ms)
+const SLOW = "GitHub yanıt vermiyor, bağlantı yavaş veya kesik olabilir. Tekrar “Herkese yayınla” deyin.";
+function ghError(status, write) {
+  const e = new Error(status === 401 ? "Yükleme anahtarı geçersiz veya süresi dolmuş. Yeni bir anahtar girin."
+    : status === 403 || (status === 404 && write) ? "Anahtarın site deposuna yazma izni yok (Contents: Read and write)."
+    : `GitHub hatası (${status}). Biraz sonra tekrar deneyin.`);
+  e.status = status; return e;
+}
+let workBtn = null;
+const step = t => { if (workBtn) workBtn.textContent = t; toast(t, "", 0); };
+// Dosyayı ilerlemesini göstererek gönderir; ilerleme durursa bekletmez, hata verir
+function sendBlob(content, progress) {
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest(); let timer;
+    const alive = () => { clearTimeout(timer); timer = setTimeout(() => { x.abort(); no(new Error(SLOW)); }, STALL); };
+    x.open("POST", API + "/git/blobs");
+    x.setRequestHeader("Authorization", "Bearer " + token()); x.setRequestHeader("Accept", "application/vnd.github+json");
+    x.upload.onprogress = e => { alive(); if (e.lengthComputable) progress(e.loaded / e.total); };
+    x.onload = () => { clearTimeout(timer); if (x.status >= 300) return no(ghError(x.status, true)); try { ok(JSON.parse(x.responseText).sha); } catch { no(new Error(SLOW)); } };
+    x.onerror = () => { clearTimeout(timer); no(new TypeError("ağ")); };
+    alive(); x.send(JSON.stringify({ content, encoding: "base64" }));
+  });
+}
 async function gh(path, opt = {}) {
   const r = await fetch(API + path, {
+    signal: AbortSignal.timeout(WAIT),
     cache: "no-store", method: opt.method || "GET",
     headers: { Authorization: "Bearer " + (opt.token || token()), Accept: opt.raw ? "application/vnd.github.raw+json" : "application/vnd.github+json" },
     body: opt.body ? JSON.stringify(opt.body) : undefined
   });
-  if (!r.ok) {
-    const e = new Error(r.status === 401 ? "Yükleme anahtarı geçersiz veya süresi dolmuş. Yeni bir anahtar girin."
-      : r.status === 403 || (r.status === 404 && opt.method) ? "Anahtarın site deposuna yazma izni yok (Contents: Read and write)."
-      : `GitHub hatası (${r.status}). Biraz sonra tekrar deneyin.`);
-    e.status = r.status; throw e;
-  }
+  if (!r.ok) throw ghError(r.status, opt.method);
   return opt.raw ? r : r.json();
 }
 const clean = d => ({ version: d?.version || "", items: Array.isArray(d?.items) ? d.items : [], parts: Array.isArray(d?.parts) ? d.parts : [], hidden: Array.isArray(d?.hidden) ? d.hidden : [] });
@@ -543,12 +562,14 @@ const base64 = blob => new Promise((ok, no) => { const f = new FileReader(); f.o
 
 // Dosyalar ve liste tek seferde kaydedilir; yarım kalan yükleme sitede görünmez
 async function commit(message, uploads, change) {
-  const blobs = [];
+  const blobs = [], done = uploads.map(() => 0), total = uploads.reduce((s, u) => s + u.file.size, 0);
+  const show = () => step(`Yükleniyor %${Math.min(99, Math.round(uploads.reduce((s, u, i) => s + done[i] * u.file.size, 0) / total * 100))}`);
+  if (uploads.length) show();
   for (const [i, u] of uploads.entries()) {
-    toast(uploads.length > 1 ? `Yükleniyor: ${i + 1} / ${uploads.length}` : "Yükleniyor…", "", 0);
-    const b = await gh("/git/blobs", { method: "POST", body: { content: await base64(u.file), encoding: "base64" } });
-    blobs.push({ path: u.path, mode: "100644", type: "blob", sha: b.sha });
+    const sha = await sendBlob(await base64(u.file), p => { done[i] = p; show(); });
+    done[i] = 1; blobs.push({ path: u.path, mode: "100644", type: "blob", sha });
   }
+  step("Kaydediliyor…");
   for (let attempt = 1; ; attempt++) {
     const head = (await gh(`/git/ref/heads/${BRANCH}`)).object.sha;
     const treeSha = (await gh(`/git/commits/${head}`)).tree.sha;
@@ -793,6 +814,16 @@ function guessTab(name, kind) {
   }
   return tab !== "Tümü" && kind !== "table" ? tab : name.replace(/\.[^.]+$/, "").replace(/[_]+/g, " ").trim().slice(0, 60) || "Dosyalar";
 }
+// İçinde resim veya ağır biçim olan Excel'lerden yalnızca tabloyu alır; yükleme ve açılış hızlanır
+const HEAVY = 700 * 1024;
+function slim(file) {
+  const wb = XLSX.utils.book_new();
+  return file.arrayBuffer().then(b => {
+    readBook(new Uint8Array(b), file.name).filter(s => s.grid.some(r => r.some(v => String(v ?? "").trim()))).forEach((s, i) => XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(s.grid), s.sheet || "Sayfa" + (i + 1)));
+    const out = new Blob([XLSX.write(wb, { type: "array", bookType: "xlsx", compression: true })]);
+    return out.size < file.size ? out : file;
+  });
+}
 async function addFiles(files) {
   showErr("upErr", "");
   const bad = [];
@@ -806,6 +837,10 @@ async function addFiles(files) {
         const n = t.reduce((s, x) => s + x.t.rows.length, 0);
         if (!n) { bad.push(`${f.name}: içinde satır bulunamadı.`); continue; }
         q.info = (t.length > 1 ? `${t.length} sayfa, ` : "") + `${n.toLocaleString("tr-TR")} satır okundu`; q.read = true;
+        if (f.size > HEAVY && /^xls/.test(extOf(f.name))) {
+          q.file = await slim(f);
+          if (q.file !== f) { q.info += ` · ${sizeText(f.size)} yerine ${sizeText(q.file.size)} yüklenecek`; if (!/xlsx$/i.test(q.name)) q.name = q.name.replace(/\.[^.]+$/, ".xlsx"); }
+        }
       } catch (e) { bad.push(`${f.name}: açılamadı. Dosya şifreli veya bozuk olabilir.`); continue; }
     }
     q.tab = guessTab(f.name, q.kind); queue.push(q);
@@ -837,20 +872,20 @@ const resume = () => { const f = afterKey; afterKey = null; f?.(); };
 
 async function run(btn, errId, job) {
   if (publishing) return;
-  const label = btn.innerHTML; btn.textContent = "Bekleyin…";
+  const label = btn.innerHTML; btn.textContent = "Bekleyin…"; workBtn = btn;
   publishing = true; btn.disabled = true; if (errId) showErr(errId, "");
   try { await job(); }
   catch (e) {
     $("toast").hidden = true;
-    const msg = e instanceof TypeError ? "Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin." : e.message;
+    const msg = e.name === "TimeoutError" || e.name === "AbortError" ? SLOW : e instanceof TypeError ? "Bağlantı kurulamadı. İnternetinizi kontrol edip tekrar deneyin." : e.message;
     if (errId && btn.closest("dialog")?.open) showErr(errId, msg); else toast(msg, "bad", 9000);
     if (e.status === 401 && !$("keyDlg").open) { session = ""; store.del(KEY); render(); openKey(null); showErr("keyErr", msg); }
-  } finally { publishing = false; btn.disabled = false; btn.innerHTML = label; }
+  } finally { publishing = false; workBtn = null; btn.disabled = false; btn.innerHTML = label; }
 }
 // Listeyi hemen burada göster, yayına çıkmasını arka planda bekle
 async function applied(d, goTab) {
   data = d; if (goTab) tab = goTab;
-  await loadAll(); render(); waitLive(d.version);
+  waitLive(d.version); await loadAll(); render();
 }
 function toItem(q) {
   const it = { id: q.id, tab: q.tab.trim() || "Dosyalar", name: q.name, kind: q.kind, date: new Date().toISOString() };
@@ -865,16 +900,16 @@ function publish(btn, list, extra, done) {
     const items = list.map(toItem);
     const d = await commit(`Yükleme: ${items.length} dosya`, list.flatMap((q, i) => q.file ? [{ path: items[i].path, file: q.file }] : []), cur => {
       const over = new Set(items.filter(i => ["table", "google"].includes(i.kind) && !i.add).map(i => i.tab));
-      cur.items = cur.items.filter(i => !(over.has(i.tab) && ["table", "google"].includes(i.kind))).concat(items);
+      cur.items = cur.items.filter(i => !items.some(n => n.id === i.id) && !(over.has(i.tab) && ["table", "google"].includes(i.kind))).concat(items);
       extra?.(cur);
     });
-    list.forEach(q => q.file && memory.set(q.id, q.file));
+    list.forEach(q => q.file && memory.set(q.id, q.kind === "pdf" ? new Blob([q.file], { type: "application/pdf" }) : q.file));
     queue = queue.filter(q => !list.includes(q)); drawQueue(); $("upDlg").close();
     $("q").value = "";
     done?.();
-    await applied(d, items.length ? items[0].tab : null);
     $("okList").innerHTML = list.map(q => `<li><b>${esc(q.name)}</b><br><span class="hint">${esc([q.tab.trim() + " bölümünde", q.info].filter(Boolean).join(" · "))}</span></li>`).join("");
     $("okDlg").showModal();
+    await applied(d, items.length ? items[0].tab : null);
   }).finally(() => { $("pubBtn").disabled = !queue.length; });
 }
 
