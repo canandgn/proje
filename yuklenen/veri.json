@@ -1,5 +1,5 @@
 {
- "version": "my02l3lp7w0w",
+ "version": "my02qzzadaat",
  "items": [
   {
    "id": "my002o3uivmb",
@@ -53,6 +53,15 @@
    "kind": "google",
    "date": "2026-12-23T11:49:11.102Z",
    "sheetId": "1RYrEmPP-h-bM2DmDuqHjDxNZ3kdwJBCAocWqtYHdqPM",
+   "gid": ""
+  },
+  {
+   "id": "my02qphdlt86",
+   "tab": "Depo",
+   "name": "Google E-Tablo",
+   "kind": "google",
+   "date": "2026-12-23T11:53:46.149Z",
+   "sheetId": "1VlFFzlYsoqX6pMpS9y6kmpkU7h8q1q3IZzWpqZyt-CE",
    "gid": ""
   }
  ],
