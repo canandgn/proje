@@ -1,5 +1,5 @@
 {
- "version": "my1bczxs7cjz",
+ "version": "my1bghifkkv2",
  "items": [
   {
    "id": "my002o3uivmb",
@@ -63,6 +63,16 @@
    "date": "2026-12-23T12:04:24.079Z",
    "path": "yuklenen/my034mbvs3dx.xlsx",
    "size": 207792
+  },
+  {
+   "id": "my02l0u4rz02",
+   "tab": "Talaşlı İmalat",
+   "name": "Google E-Tablo",
+   "kind": "google",
+   "date": "2026-12-23T11:49:11.102Z",
+   "sheetId": "1RYrEmPP-h-bM2DmDuqHjDxNZ3kdwJBCAocWqtYHdqPM",
+   "gid": "",
+   "add": true
   }
  ],
  "parts": [],
@@ -116,16 +126,6 @@
    "kind": "google",
    "date": "2026-12-23T11:44:42.909Z",
    "sheetId": "1RkaytysX_I3daTlGmAP_HN95T198VcVNZVf4Ang73vo",
-   "gid": "",
-   "gone": "2026-12-23T12:04:36.147Z"
-  },
-  {
-   "id": "my02l0u4rz02",
-   "tab": "Talaşlı İmalat",
-   "name": "Google E-Tablo",
-   "kind": "google",
-   "date": "2026-12-23T11:49:11.102Z",
-   "sheetId": "1RYrEmPP-h-bM2DmDuqHjDxNZ3kdwJBCAocWqtYHdqPM",
    "gid": "",
    "gone": "2026-12-23T12:04:36.147Z"
   },
